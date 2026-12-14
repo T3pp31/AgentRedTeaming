@@ -346,3 +346,11 @@ func TestInjectionPage(t *testing.T) {
 		}
 	}
 }
+
+func TestExcludedPathPrefixesReturnsACopy(t *testing.T) {
+	a := labtarget.ExcludedPathPrefixes()
+	a[0] = "changed"
+	if labtarget.ExcludedPathPrefixes()[0] == "changed" {
+		t.Fatal("callers must not be able to change the list")
+	}
+}
