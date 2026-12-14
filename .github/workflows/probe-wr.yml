@@ -1,0 +1,16 @@
+name: probe-wr
+on:
+  workflow_run:
+    workflows: [codeql]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          EVENT: ${{ github.event.workflow_run.event }}
+          HEAD: ${{ github.event.workflow_run.head_sha }}
+          PRS: ${{ toJSON(github.event.workflow_run.pull_requests.*.number) }}
+        run: echo "event=$EVENT head=$HEAD prs=$PRS"
