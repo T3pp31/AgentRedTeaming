@@ -1,0 +1,21 @@
+{{define "content"}}
+<h1>Scans</h1>
+{{if .Data.Scans}}
+<table>
+  <thead><tr><th>scan</th><th>target</th><th>mode</th><th>状態</th><th>開始（UTC）</th><th>終了（UTC）</th></tr></thead>
+  <tbody>
+    {{range .Data.Scans}}
+    <tr>
+      <td class="mono"><a href="/scans/{{.ID}}">{{.ID}}</a></td>
+      <td><a href="/targets/{{.TargetName}}">{{.TargetName}}</a></td>
+      <td>{{.Mode}}</td>
+      <td><span class="status {{.State}}">{{.State}}</span></td>
+      <td class="nowrap">{{.StartedAt}}</td><td class="nowrap">{{.EndedAt}}</td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<p class="empty">scan はまだありません。target の画面から開始できます。</p>
+{{end}}
+{{end}}

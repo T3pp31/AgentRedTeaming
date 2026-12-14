@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} - AgentRedTeaming</title>
+  {{if .Refresh}}<meta http-equiv="refresh" content="{{.Refresh}}">{{end}}
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">AgentRedTeaming</a>
+    {{if .LoggedIn}}
+    <nav>
+      <a href="/">Targets</a>
+      <a href="/scans">Scans</a>
+      <a href="/llm">LLM</a>
+      <a href="/audit">監査ログ</a>
+    </nav>
+    <form method="post" action="/logout" class="logout">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button type="submit" class="link">ログアウト</button>
+    </form>
+    {{end}}
+  </header>
+  <p class="notice">所有している、または明示的に許可を得たシステムだけを対象にしてください。</p>
+  {{if .LabMode}}<p class="banner lab">lab mode: プライベートネットワークの対象だけを扱います。公開アドレスには接続しません。</p>{{end}}
+  {{if .Exposed}}<p class="banner warn">警告: この画面はネットワークに公開する設定になっています（ui.expose_to_network）。</p>{{end}}
+  <main>
+    {{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
+    {{template "content" .}}
+  </main>
+</body>
+</html>

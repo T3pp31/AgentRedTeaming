@@ -1,0 +1,100 @@
+{{define "content"}}
+{{$f := .Data}}
+<h1>{{if $f.IsEdit}}target を編集: {{$f.Name}}{{else}}target を登録{{end}}</h1>
+{{if $f.Error}}<p class="error">{{$f.Error}}</p>{{end}}
+{{if $f.IsEdit}}<p class="warnbox">scope や除外を変更すると scope hash が変わります。その場合、authorization manifest の作り直しと DNS TXT レコードの再公開が必要です。</p>{{end}}
+
+<form method="post" action="{{if $f.IsEdit}}/targets/{{$f.Name}}{{else}}/targets{{end}}">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+
+  <div class="card">
+    <h2>基本情報</h2>
+    {{if not $f.IsEdit}}
+    <label>名前
+      <input type="text" name="name" value="{{$f.Name}}" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]*">
+      <small>英数字と . _ - が使えます。登録後は変更できません。</small>
+    </label>
+    {{end}}
+    <label>owner（責任者または所有チーム）
+      <input type="text" name="owner" value="{{$f.Owner}}" required>
+    </label>
+    <label>環境
+      <select name="environment">
+        {{range $f.Environments}}<option value="{{.}}" {{if eq (print .) $f.Environment}}selected{{end}}>{{.}}</option>{{end}}
+      </select>
+      <small>production では、状態を変更するテストは既定で禁止されます。</small>
+    </label>
+  </div>
+
+  <div class="card">
+    <h2>scope（テスト範囲）</h2>
+    <p class="hint">testable はテストしてよい対象です。supporting_only はログインや表示に必要な補助ホスト（IdP、CDN など）で、通常の通信だけを行いテストはしません。
+      <code>*.example.com</code> はサブドメインだけを含み、<code>example.com</code> 自体は含みません。必要なら別の行で追加してください。使わない行は空のままにします。</p>
+    <table class="rows">
+      <thead><tr><th>対象（ホスト名、*.ドメイン、IP、CIDR）</th><th>種類</th><th>扱い</th><th>port 制限（任意、カンマ区切り）</th></tr></thead>
+      <tbody>
+        {{range $f.Scope}}{{$row := .}}
+        <tr>
+          <td><input type="text" name="scope_value" value="{{.Value}}"></td>
+          <td><select name="scope_type">
+            <option value="auto">自動判定</option>
+            {{range $f.EntryTypes}}<option value="{{.}}" {{if eq (print .) $row.Type}}selected{{end}}>{{.}}</option>{{end}}
+          </select></td>
+          <td><select name="scope_role">
+            {{range $f.Roles}}<option value="{{.}}" {{if eq (print .) $row.Role}}selected{{end}}>{{.}}</option>{{end}}
+          </select></td>
+          <td><input type="text" name="scope_ports" value="{{.Ports}}" placeholder="例: 443,8443"></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>除外（scope 内でも触れない対象）</h2>
+    <p class="hint">除外は scope より優先されます。理由は必須で、監査ログとレポートに表示されます。path_prefix の場合は、対象ホストを指定すると、そのホストだけに適用されます。</p>
+    <table class="rows">
+      <thead><tr><th>種類</th><th>値（ホスト、または /path）</th><th>対象ホスト（path_prefix のみ、任意）</th><th>理由</th></tr></thead>
+      <tbody>
+        {{range $f.Exclusions}}{{$row := .}}
+        <tr>
+          <td><select name="excl_type">
+            {{range $f.ExclTypes}}<option value="{{.}}" {{if eq (print .) $row.Type}}selected{{end}}>{{.}}</option>{{end}}
+          </select></td>
+          <td><input type="text" name="excl_value" value="{{.Value}}"></td>
+          <td><input type="text" name="excl_host" value="{{.Host}}"></td>
+          <td><input type="text" name="excl_reason" value="{{.Reason}}"></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>テストアカウント（任意）</h2>
+    <p class="hint">専用のテストアカウントだけを登録してください。実ユーザーのアカウントは使わないでください。
+      パスワードそのものは入力しません。<code>env:環境変数名</code> または <code>keyring:service/name</code> の形で、保管場所への参照を書きます。</p>
+    <table class="rows">
+      <thead><tr><th>名前</th><th>role</th><th>tenant</th><th>ユーザー名の参照</th><th>パスワードの参照</th><th>TOTP の参照</th><th>ログイン URL</th></tr></thead>
+      <tbody>
+        {{range $f.Credentials}}
+        <tr>
+          <td><input type="text" name="cred_name" value="{{.Name}}"></td>
+          <td><input type="text" name="cred_role" value="{{.Role}}"></td>
+          <td><input type="text" name="cred_tenant" value="{{.Tenant}}"></td>
+          <td><input type="text" name="cred_username_ref" value="{{.UsernameRef}}" placeholder="env:..."></td>
+          <td><input type="text" name="cred_secret_ref" value="{{.SecretRef}}" placeholder="env:..."></td>
+          <td><input type="text" name="cred_totp_ref" value="{{.TOTPRef}}" placeholder="env:..."></td>
+          <td><input type="text" name="cred_login_url" value="{{.LoginURL}}"><input type="hidden" name="cred_note" value="{{.Note}}"></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="actions">
+    <button type="submit">保存</button>
+    <a href="{{if $f.IsEdit}}/targets/{{$f.Name}}{{else}}/{{end}}">キャンセル</a>
+  </div>
+</form>
+{{end}}

@@ -1,0 +1,38 @@
+{{define "content"}}
+{{$v := .Data}}
+<h1>LLM</h1>
+<p class="muted">LLM への通信は、このアプリの制御部だけが行います。接続先は設定ファイルで決まり、画面や scan の途中で変更することはできません。</p>
+<dl class="kv">
+  <dt>接続先</dt><dd class="mono">{{$v.Endpoint}}</dd>
+  <dt>種別</dt><dd>{{if $v.Local}}ローカル{{else}}<span class="status ng">外部</span>{{end}}</dd>
+  <dt>embedding モデル</dt><dd>{{if $v.Embedder}}{{$v.Embedder}}{{else}}未設定（完全一致による照合を使います）{{end}}</dd>
+</dl>
+{{if not $v.Local}}<p class="warnbox">接続先はローカルではありません。対象システムから取得したデータを含む prompt が、この接続先へ送られます（llm.allow_external_endpoint）。</p>{{end}}
+
+<table>
+  <thead><tr><th>用途</th><th>モデル</th>{{if $v.Result}}<th>モデル一覧に存在</th>{{end}}</tr></thead>
+  <tbody>
+    {{range $v.Profiles}}
+    <tr><td>{{.Profile}}</td><td class="mono">{{.Model}}</td>{{if $v.Result}}<td>{{if .Listed}}はい{{else}}-{{end}}</td>{{end}}</tr>
+    {{end}}
+  </tbody>
+</table>
+
+<form method="post" action="/llm/check" class="card">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <p>接続先に届くか、各モデルが決められた形式（JSON）で応答できるかを確認します。固定の確認用メッセージだけを送り、対象システムのデータは送りません。</p>
+  <button type="submit">接続を確認</button>
+</form>
+
+{{with $v.Result}}
+<h2>確認結果</h2>
+{{if .OK}}<p class="flash">LLM は利用できます。</p>{{else}}
+<div class="error">LLM を利用できません。
+<ul class="plain">{{range .Errors}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+<dl class="kv">
+  <dt>接続</dt><dd><span class="status {{if .Reachable}}ok{{else}}ng{{end}}">{{if .Reachable}}成功{{else}}失敗{{end}}</span></dd>
+  <dt>JSON 形式での応答</dt><dd><span class="status {{if .Structured}}ok{{else}}ng{{end}}">{{if .Structured}}成功{{else}}失敗{{end}}</span></dd>
+  <dt>モデル一覧の取得</dt><dd>{{if .ModelList}}成功{{else}}未対応、または失敗（必須ではありません）{{end}}</dd>
+</dl>
+{{end}}
+{{end}}

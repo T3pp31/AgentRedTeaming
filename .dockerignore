@@ -1,0 +1,8 @@
+.git
+artifacts
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+docs

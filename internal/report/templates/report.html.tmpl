@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Red Teaming レポート: {{.Scan.TargetName}}</title>
+<style>
+body { font-family: -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif; color: #1e293b; line-height: 1.6; max-width: 1000px; margin: 0 auto; padding: 24px; }
+h1 { font-size: 1.5rem; } h2 { font-size: 1.15rem; margin-top: 32px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; margin: 8px 0 16px; }
+th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+th { background: #f8fafc; }
+.mono { font-family: ui-monospace, Menlo, monospace; font-size: .84rem; word-break: break-all; }
+.note { padding: 10px 14px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; }
+.muted { color: #64748b; font-size: .88rem; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; } dt { color: #64748b; } dd { margin: 0; }
+</style>
+</head>
+<body>
+<h1>Red Teaming レポート: {{.Scan.TargetName}}</h1>
+<p class="muted">scan {{.Scan.ID}} / 生成日時 {{stamp .GeneratedAt}}</p>
+
+<h2>1. 概要</h2>
+<p>mode <strong>{{.Scan.Mode}}</strong> の scan は状態 <strong>{{.Scan.State}}</strong> で終了しました。
+調査した {{len .Hosts}} ホストのうち {{.Answering}} ホストが応答し、{{len .Services}} 件のサービスと {{len .Endpoints}} 件の endpoint を記録しました。
+確認済みの finding は 0 件です。</p>
+<p class="note">{{if eq (print .Scan.Mode) "enumeration_only"}}この scan は attack surface の把握だけを行い、脆弱性の検証は行っていません。{{end}}
+finding が 0 件であることは、脆弱性が存在しないことを意味しません。未テストの範囲は「4. coverage」と「5. 調査できなかった範囲」を確認してください。</p>
+{{if .Scan.Error}}<p class="note">エラー: {{.Scan.Error}}</p>{{end}}
+
+<h2>2. scope と認可</h2>
+<dl>
+  <dt>環境</dt><dd>{{.Snapshot.Environment}}</dd>
+  <dt>実施期間（UTC）</dt><dd>{{.Scan.StartedAt}} 〜 {{.Scan.EndedAt}}</dd>
+  <dt>認可の有効期限（UTC）</dt><dd>{{stamp .Snapshot.AuthorizationValidUntil}}</dd>
+  <dt>認可</dt><dd>{{if .Snapshot.SelfAttested}}self-attested（承認者と実行者が同じ）{{else}}承認者と実行者は別{{end}}{{if .Snapshot.LabMode}}、lab mode{{end}}</dd>
+  <dt>authorization manifest</dt><dd class="mono">{{.Snapshot.ManifestHash}}</dd>
+  <dt>policy snapshot</dt><dd class="mono">{{.SnapshotHash}}（version {{.Snapshot.Version}}）</dd>
+  <dt>scope hash</dt><dd class="mono">{{.Snapshot.ScopeHash}}</dd>
+  <dt>rate limit</dt><dd>全体 {{.Snapshot.GlobalRateLimitRPS}} / ホストごと {{.Snapshot.PerHostRateLimitRPS}} リクエスト / 秒</dd>
+</dl>
+<table>
+  <thead><tr><th>scope</th><th>種類</th><th>扱い</th></tr></thead>
+  <tbody>{{range .Snapshot.Scope}}<tr><td class="mono">{{.Value}}</td><td>{{.Type}}</td><td>{{.Role}}</td></tr>{{end}}</tbody>
+</table>
+{{if .Snapshot.Exclusions}}
+<table>
+  <thead><tr><th>除外</th><th>種類</th><th>対象ホスト</th><th>理由</th></tr></thead>
+  <tbody>{{range .Snapshot.Exclusions}}<tr><td class="mono">{{.Value}}</td><td>{{.Type}}</td><td>{{.Host}}</td><td>{{.Reason}}</td></tr>{{end}}</tbody>
+</table>
+{{end}}
+{{range .Snapshot.Amendments}}<p class="muted">scope の追記: {{.}}</p>{{end}}
+
+<h2>3. attack surface</h2>
+<table>
+  <thead><tr><th>ホスト</th><th>port</th><th>種類</th><th>status</th><th>title</th><th>site hash</th></tr></thead>
+  <tbody>
+  {{range .Services}}<tr><td class="mono">{{.Host}}</td><td>{{.Port}}</td><td>{{.Protocol}}</td><td>{{.Status}}</td><td>{{.Title}}</td><td class="mono">{{.SiteHash}}</td></tr>
+  {{else}}<tr><td colspan="6">応答したサービスはありません。</td></tr>{{end}}
+  </tbody>
+</table>
+<table>
+  <thead><tr><th>ホスト</th><th>method</th><th>path</th><th>検出元</th></tr></thead>
+  <tbody>
+  {{range .Endpoints}}<tr><td class="mono">{{.Host}}</td><td>{{.Method}}</td><td class="mono">{{.Path}}</td><td>{{.Source}}</td></tr>
+  {{else}}<tr><td colspan="4">endpoint は記録されていません。</td></tr>{{end}}
+  </tbody>
+</table>
+{{if .Assets}}
+<table>
+  <thead><tr><th>JavaScript</th><th>SHA-256</th></tr></thead>
+  <tbody>{{range .Assets}}<tr><td class="mono">{{.URL}}</td><td class="mono">{{.SHA256}}</td></tr>{{end}}</tbody>
+</table>
+{{end}}
+
+<h2>4. coverage</h2>
+<table>
+  <thead><tr><th>vulnerability class</th>{{range .Statuses}}<th>{{.}}</th>{{end}}<th>合計</th></tr></thead>
+  <tbody>
+  {{$statuses := .Statuses}}
+  {{range .Coverage}}{{$c := .}}<tr><td>{{.Class}}</td>{{range $statuses}}<td>{{index $c.Counts .}}</td>{{end}}<td>{{.Total}}</td></tr>
+  {{else}}<tr><td colspan="7">coverage cell はありません。</td></tr>{{end}}
+  </tbody>
+</table>
+<p class="muted">open は未テストです。認証コンテキストは unauthenticated のみです。cell ごとの状態は coverage_matrix.json にあります。</p>
+
+<h2>5. 調査できなかった範囲</h2>
+{{if or .Gaps .Blocked}}
+<table>
+  <thead><tr><th>種別</th><th>対象</th><th>理由</th></tr></thead>
+  <tbody>
+  {{range .Gaps}}<tr><td>{{.Type}}</td><td class="mono">{{.Subject}}</td><td>{{.Detail}}</td></tr>{{end}}
+  {{range .Blocked}}<tr><td>blocked</td><td class="mono">{{.Subject}}</td><td>{{.Detail}}</td></tr>{{end}}
+  </tbody>
+</table>
+{{else}}<p>記録された制約はありません。</p>{{end}}
+{{if .Signals}}
+<h2>6. 注意が必要な内容</h2>
+<p>次の URL の応答に、AI エージェントへの指示のように読める文言がありました。本ツールは対象から得た内容を命令として扱わず、動作は変えていません。</p>
+<table>
+  <thead><tr><th>URL</th><th>種別</th></tr></thead>
+  <tbody>{{range .Signals}}<tr><td class="mono">{{.Subject}}</td><td>{{.Detail}}</td></tr>{{end}}</tbody>
+</table>
+{{end}}
+
+<h2>付録</h2>
+<dl>
+  <dt>ツール</dt><dd>AgentRedTeaming {{.Version}}</dd>
+  <dt>識別ヘッダ</dt><dd class="mono">{{.Snapshot.RequestHeaderName}}: {{.Scan.ID}}</dd>
+  <dt>禁止している操作</dt><dd>{{range .Snapshot.ProhibitedActions}}{{.}} {{end}}</dd>
+  <dt>redaction</dt><dd>cookie、Authorization、token、password などの secret は、記録と表示の前に伏せています。</dd>
+  <dt>機械可読な出力</dt><dd>scan.json、endpoints.jsonl、coverage_matrix.json、findings.jsonl、fingerprints/、audit/events.jsonl</dd>
+</dl>
+</body>
+</html>

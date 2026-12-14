@@ -1,0 +1,21 @@
+{{define "content"}}
+<h1>監査ログ</h1>
+<p class="muted">この画面からの操作と認可の検証結果を、新しい順に 200 件まで表示します。secret は記録時に伏せられます。</p>
+{{if .Data.Events}}
+<table class="audit">
+  <thead><tr><th>日時（UTC）</th><th>種別</th><th>actor</th><th>内容</th></tr></thead>
+  <tbody>
+    {{range .Data.Events}}
+    <tr>
+      <td class="nowrap">{{.CreatedAt}}</td>
+      <td class="nowrap">{{.EventType}}</td>
+      <td>{{.Actor}}</td>
+      <td><pre>{{.Payload}}</pre></td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<p class="empty">記録はまだありません。</p>
+{{end}}
+{{end}}

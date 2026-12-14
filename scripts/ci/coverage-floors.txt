@@ -1,0 +1,38 @@
+# Statement coverage floors in percent, per package (path below the module root), measured over
+# the whole test suite (go test -coverpkg=./...). scripts/ci/coverage.sh enforces them.
+#
+# A floor sits about three points below the value measured when it was set, so that timing-
+# dependent branches do not fail the check. Raise a floor when coverage has grown. Lowering one
+# is a human decision: this file is protected by scripts/ci/guard.sh.
+#
+# "default" applies to every package that is not listed, including new ones.
+default 70
+
+cmd/agentredteam     skip   # thin entry point; the code is in internal/cli
+cmd/labapp           skip   # thin entry point; the code is in internal/labtarget
+internal/testfixture skip   # test support only
+
+internal/artifacts    79
+internal/audit        77
+internal/authz        86
+internal/cli          50
+internal/config       76
+internal/db           75
+internal/egress       84
+internal/enums        92
+internal/httpclient   82
+internal/labtarget    94
+internal/llm          87
+internal/logging      91
+internal/netutil      93
+internal/orchestrator 80
+internal/policy       86
+internal/ratelimit    97
+internal/recon        92
+internal/redact       74
+internal/report       75
+internal/scope        85
+internal/snapshot     88
+internal/target       80
+internal/web          79
+internal/worker       75

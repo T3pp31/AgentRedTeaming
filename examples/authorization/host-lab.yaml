@@ -1,0 +1,8 @@
+target: host-lab
+approver: "lab-owner@example.test"
+requested_by: "security-engineer@example.test"
+valid_from: "2026-12-01T00:00:00Z"
+valid_until: "2027-12-01T00:00:00Z"
+allowed_modes: [enumeration_only]
+scope_hash: "sha256:ebeca75a0c765396712807d44e95ec9d24c015d8cb418844bf9cdf7cef32f94d"
+max_rate_limit_rps: 5

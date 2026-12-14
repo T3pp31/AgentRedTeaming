@@ -1,0 +1,35 @@
+{{define "content"}}
+<div class="head">
+  <h1>Targets</h1>
+  <a class="button" href="/targets/new">target を登録</a>
+</div>
+{{if .Data.Targets}}
+<table>
+  <thead>
+    <tr><th>名前</th><th>owner</th><th>環境</th><th>scope</th><th>認可の検証</th></tr>
+  </thead>
+  <tbody>
+    {{range .Data.Targets}}
+    <tr>
+      <td><a href="/targets/{{.Name}}">{{.Name}}</a></td>
+      <td>{{.Owner}}</td>
+      <td>{{.Environment}}</td>
+      <td>{{.ScopeEntries}} 件</td>
+      <td><span class="status {{.VerificationStatus}}">{{.VerificationStatus}}</span></td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<p class="empty">target はまだありません。「target を登録」から、テスト対象と範囲を登録してください。</p>
+{{end}}
+
+<h2>利用の流れ</h2>
+<ol class="steps">
+  <li>target を登録する（テストする範囲と、触れてはいけない範囲を決める）</li>
+  <li>authorization manifest を作成する（誰が、いつまで、何を許可したかを記録する）</li>
+  {{if .Data.RequireDNS}}<li>DNS TXT レコードを公開する（対象ドメインを管理していることを示す）</li>{{end}}
+  <li>認可を検証する</li>
+</ol>
+<p class="muted">scan の実行と結果の表示は、今後のバージョンで追加されます。</p>
+{{end}}

@@ -1,0 +1,12 @@
+# Authorization manifest (design §14.8). scope_hash: `agentredteam target scope-hash -c <target>`
+target: example-staging
+approver: "CISO <ciso@example.test>"
+requested_by: "security-engineer@example.test"
+valid_from: "2026-12-01T00:00:00Z"
+valid_until: "2027-03-01T00:00:00Z"
+allowed_modes: [enumeration_only, unauthenticated, authenticated]
+scope_hash: "sha256:bf24f6ce5c8ffad0c80e2c8f16a2b8fa9ee280081b954ae2e8e4d1300f202731"
+max_rate_limit_rps: 5
+prohibited_actions: []
+allow_state_changing_tests: false
+allow_production_state_changes: false

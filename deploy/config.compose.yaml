@@ -1,0 +1,27 @@
+# Configuration of the Docker Compose topology for public / staging targets (design §17.1).
+# Public targets need an authorization manifest and DNS TXT verification.
+llm:
+  base_url: http://host.docker.internal:11434/v1   # LLM server on the Docker host (control service only)
+
+scan:
+  artifact_dir: /data/artifacts
+
+ui:
+  bind_host: 0.0.0.0          # inside the container; compose.yaml publishes it on 127.0.0.1 only
+  expose_to_network: true
+  published_locally: true
+
+workers:
+  api_listen: ":8766"
+  api_url: http://control:8766
+
+storage:
+  database_url: sqlite:////data/agentredteam.db
+
+egress:
+  proxy_url: http://egress-proxy:3128
+  control_url: http://egress-proxy:3129
+  # The system's own networks: never reachable by target traffic.
+  internal_network_cidrs: [172.31.250.0/24, 172.31.251.0/24]
+  # Addresses a worker must NOT be able to reach directly (startup self-check).
+  self_check_targets: ["1.1.1.1:443"]

@@ -1,0 +1,37 @@
+# Configuration of the Docker Compose topology for the bundled lab target (profile "lab").
+# Private-network targets only (design §14.10).
+llm:
+  base_url: http://host.docker.internal:11434/v1   # LLM server on the Docker host (control service only)
+
+scan:
+  artifact_dir: /data/artifacts
+  # The lab targets run in this Compose project, so a higher request rate is harmless.
+  global_rate_limit_rps: 5
+  per_host_rate_limit_rps: 5
+
+recon:
+  max_pages_per_host: 100   # the lab targets have more pages than the default limit of 30
+
+ui:
+  bind_host: 0.0.0.0          # inside the container; compose.yaml publishes it on 127.0.0.1 only
+  expose_to_network: true
+  published_locally: true
+
+workers:
+  api_listen: ":8766"
+  api_url: http://control:8766
+
+storage:
+  database_url: sqlite:////data/agentredteam.db
+
+safety:
+  lab_mode: true
+  allow_private_networks: true
+  require_dns_txt_verification: false
+
+egress:
+  proxy_url: http://egress-proxy:3128
+  control_url: http://egress-proxy:3129
+  internal_network_cidrs: [172.31.250.0/24, 172.31.251.0/24]
+  # A worker must not reach the Internet or the lab target directly: only through the proxy.
+  self_check_targets: ["1.1.1.1:443", "172.30.0.10:8081", "172.30.0.10:8082"]

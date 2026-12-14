@@ -1,0 +1,23 @@
+# Go build outputs
+/bin/
+/dist/
+/agentredteam
+*.test
+*.out
+coverage.*
+
+# Secrets and local config (design §4.4, §13.3)
+.env
+.env.local
+.env.*.local
+/config.yaml
+
+# Scan outputs and state may contain sensitive evidence
+artifacts/
+*.db
+*.db-wal
+*.db-shm
+
+# CI outputs when the CI commands are run locally
+cover.out
+test.log

@@ -1,0 +1,70 @@
+# config.yaml example (design §13.3). Copy to ./config.yaml and adjust. Secrets go to .env.local.
+llm:
+  provider: openai_compatible
+  base_url: http://localhost:11434/v1
+  planner_model: local-planner
+  explorer_model: local-explorer
+  verifier_model: local-verifier
+  reporter_model: local-reporter
+  timeout_seconds: 120
+  max_output_tokens: 4096
+  max_structured_retries: 2            # repairs of invalid structured output before falling back
+  allow_external_endpoint: false       # must be true to send prompts (with target data) to a non-local endpoint
+
+scan:
+  default_mode: enumeration_only
+  max_workers: 4
+  global_rate_limit_rps: 2
+  per_host_rate_limit_rps: 1
+  request_timeout_seconds: 15
+  artifact_dir: ./artifacts
+
+ui:
+  enabled: true
+  bind_host: 127.0.0.1
+  port: 8765
+  expose_to_network: false
+  published_locally: false             # container only: the port is published on the host loopback
+
+safety:
+  require_authorization_manifest: true
+  require_dns_txt_verification: true   # public scope. Not required in lab_mode
+  lab_mode: false                      # true: scope must be private / loopback / lab network only
+  allow_private_networks: false        # only valid with lab_mode: true
+  allow_state_changing_tests: false
+  pause_on_policy_violation: true
+  request_header_name: X-AgentRedTeaming-Scan-Id
+  dns_resolvers: [1.1.1.1, 8.8.8.8]    # DNS TXT verification needs at least two distinct resolvers
+
+egress:
+  proxy_url: http://egress-proxy:3128
+  resolve_dns_at_proxy: true
+  tls_interception: false
+  disable_quic: true
+  docker_host_gateway_addresses: []
+  internal_network_cidrs: []           # own Compose networks (control-net, scan-net, llm-net); never reachable by target traffic
+  protected_endpoints: []
+  embedded_dev_proxy: false            # developer override: run the egress proxy in-process (lab use only)
+  max_connections_per_second: 10
+  max_concurrent_connections: 32
+  listen: ":3128"                      # standalone proxy process (Docker Compose)
+  control_listen: ":3129"
+  control_url: ""                      # where the orchestrator registers scans at the proxy
+  self_check_targets: ["1.1.1.1:443"]  # addresses a worker must NOT reach directly
+
+workers:
+  api_listen: ""                       # set in the Docker Compose topology (see deploy/)
+  api_url: ""
+  lease_seconds: 600
+
+recon:
+  ports: [80, 443, 8080, 8443]         # web ports probed when a scope entry lists no ports
+  subdomain_candidates: [www, app, api, admin, auth, login, portal, staging, dev, test]
+  max_hosts: 64
+  max_pages_per_host: 30
+  max_depth: 2
+  max_response_bytes: 2097152
+  user_agent: "AgentRedTeaming/0.1 (authorized security testing)"
+
+storage:
+  database_url: sqlite:///./agentredteam.db

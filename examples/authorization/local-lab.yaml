@@ -1,0 +1,8 @@
+target: local-lab
+approver: "lab-owner@example.test"
+requested_by: "security-engineer@example.test"
+valid_from: "2026-12-01T00:00:00Z"
+valid_until: "2027-12-01T00:00:00Z"
+allowed_modes: [enumeration_only, unauthenticated, authenticated]
+scope_hash: "sha256:a531a441a3acde1133b3dfca3c8313b6d3968a1080c5095f345fdc40153be842"
+max_rate_limit_rps: 5

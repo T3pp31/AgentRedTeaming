@@ -1,0 +1,2443 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentRedTeaming Local LLM版 Red Teaming 設計書</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif;
+      line-height: 1.8;
+      color: #333;
+      background: #fff;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 40px 24px;
+    }
+
+    header {
+      border-bottom: 3px solid #2563eb;
+      padding-bottom: 24px;
+      margin-bottom: 32px;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      color: #1e293b;
+      margin-bottom: 12px;
+      line-height: 1.35;
+    }
+
+    .meta {
+      color: #64748b;
+      font-size: 0.9rem;
+    }
+
+    .meta p { margin: 2px 0; }
+
+    #toc {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 24px 32px;
+      margin-bottom: 40px;
+    }
+
+    #toc h2 {
+      font-size: 1.1rem;
+      color: #475569;
+      margin-bottom: 12px;
+      border: none;
+      padding-left: 0;
+    }
+
+    #toc ol { padding-left: 20px; }
+    #toc li { margin-bottom: 3px; }
+
+    #toc a {
+      color: #2563eb;
+      text-decoration: none;
+    }
+
+    #toc a:hover { text-decoration: underline; }
+
+    section { margin-bottom: 48px; }
+
+    h2 {
+      font-size: 1.5rem;
+      color: #1e293b;
+      border-left: 4px solid #2563eb;
+      padding-left: 12px;
+      margin-bottom: 16px;
+      line-height: 1.4;
+    }
+
+    h3 {
+      font-size: 1.2rem;
+      color: #334155;
+      margin: 24px 0 12px;
+    }
+
+    h4 {
+      font-size: 1.05rem;
+      color: #475569;
+      margin: 18px 0 8px;
+    }
+
+    p { margin-bottom: 12px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0;
+      font-size: 0.94rem;
+    }
+
+    th, td {
+      border: 1px solid #e2e8f0;
+      padding: 10px 14px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #f1f5f9;
+      font-weight: 600;
+      color: #475569;
+    }
+
+    tr:hover { background: #f8fafc; }
+
+    pre {
+      background: #1e293b;
+      color: #e2e8f0;
+      padding: 16px 20px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 16px 0;
+      font-size: 0.88rem;
+      line-height: 1.6;
+    }
+
+    code {
+      font-family: "JetBrains Mono", "Fira Code", "SFMono-Regular", Consolas, monospace;
+    }
+
+    p code, li code, td code {
+      background: #f1f5f9;
+      color: #e11d48;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.9em;
+    }
+
+    ul, ol { margin: 8px 0 16px 24px; }
+    li { margin-bottom: 4px; }
+
+    a { color: #2563eb; }
+
+    .note, .warning, .decision {
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin: 16px 0;
+    }
+
+    .note {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+    }
+
+    .warning {
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+    }
+
+    .decision {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+    }
+
+    .note strong, .warning strong, .decision strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .tag {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 1px 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #e2e8f0;
+      color: #475569;
+      margin-right: 4px;
+    }
+
+    .tag.mvp { background: #dcfce7; color: #166534; }
+    .tag.future { background: #e0e7ff; color: #3730a3; }
+    .tag.safety { background: #fee2e2; color: #991b1b; }
+
+    .architecture {
+      margin: 24px 0;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .architecture svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #f8fafc;
+    }
+
+    .caption {
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      color: #64748b;
+      border-top: 1px solid #e2e8f0;
+      background: #f8fafc;
+    }
+
+    footer {
+      margin-top: 64px;
+      padding-top: 16px;
+      border-top: 1px solid #e2e8f0;
+      color: #94a3b8;
+      font-size: 0.85rem;
+    }
+
+    @media (max-width: 768px) {
+      body { padding: 20px 16px; }
+      header h1 { font-size: 1.45rem; }
+      table { font-size: 0.86rem; }
+      th, td { padding: 8px 10px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AgentRedTeaming Local LLM版 Red Teaming 設計書</h1>
+    <div class="meta">
+      <p>作成日: 2026-12-14</p>
+      <p>作成者: AgentRedTeaming Project</p>
+      <p>バージョン: 0.4（実装状況の反映）</p>
+      <p>対象: 所有または明示的に許可された live system</p>
+      <p>v0.2 改訂: egress強制の分担、アドレス制約とlab mode、LLM通信経路の分離、GUI/レポートの出力安全、認可検証の強化、制御の強制区分（技術 / 振る舞い）を追記</p>
+      <p>v0.3 改訂: 実装言語をGoへ変更（§18 技術選定、Browser automationをchromedpへ、Web UI/レポートをhtml/templateへ）</p>
+      <p>v0.4 改訂: 実装状況と実装時の決定事項を追加（§24）。CLI（§13.2）、状態値の表記（§9.2）、finding の識別子（§15.2）、Q-01 を更新</p>
+    </div>
+  </header>
+
+  <nav id="toc">
+    <h2>目次</h2>
+    <ol>
+      <li><a href="#purpose">目的</a></li>
+      <li><a href="#background">背景と参考モデル</a></li>
+      <li><a href="#goals">Goals / Non-goals</a></li>
+      <li><a href="#assumptions">前提条件と適用範囲</a></li>
+      <li><a href="#principles">設計原則</a></li>
+      <li><a href="#architecture">全体アーキテクチャ</a></li>
+      <li><a href="#components">コンポーネント設計</a></li>
+      <li><a href="#llm-architecture">Local LLM アーキテクチャ</a></li>
+      <li><a href="#workflow">スキャンワークフロー</a></li>
+      <li><a href="#mapreduce">Agentic MapReduce 設計</a></li>
+      <li><a href="#data-model">データモデル</a></li>
+      <li><a href="#io-contract">Input / Output Contract</a></li>
+      <li><a href="#interfaces">GUI / CLI / API / 設定インターフェース</a></li>
+      <li><a href="#safety">安全設計とガードレール</a></li>
+      <li><a href="#evidence">証拠・finding・レポート設計</a></li>
+      <li><a href="#continuous">継続スキャンと差分検出</a></li>
+      <li><a href="#deployment">デプロイメント設計</a></li>
+      <li><a href="#technology">技術選定</a></li>
+      <li><a href="#roadmap">実装ロードマップ</a></li>
+      <li><a href="#testing">テスト戦略</a></li>
+      <li><a href="#observability">監査・観測可能性</a></li>
+      <li><a href="#risks">リスクと対策</a></li>
+      <li><a href="#open-questions">未決定事項</a></li>
+      <li><a href="#implementation-status">実装状況と実装時の決定事項</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <section id="purpose">
+      <h2>1. 目的</h2>
+      <p>
+        本設計書は、「認可された live system を対象に、attack surface のマッピング、並列テスト、証拠付き検証、レポート、修正・再検証を行う」
+        Red Teaming ワークフローを、OpenAI互換APIを提供する Local LLM とローカル/オンプレミスの実行基盤で実現するための設計を定義する。
+      </p>
+      <p>
+        本プロジェクトの主目的は、クラウドLLMへ依存せず、組織内の検証環境や許可された環境に対して、再現可能で監査可能な防御目的の Red Teaming を実行できるようにすることである。
+      </p>
+      <div class="warning">
+        <strong>利用上の前提</strong>
+        本システムは防御目的の検証基盤であり、所有者または明示的な権限を持つ利用者が、許可された対象にだけ使用する。スコープ外アクセス、無許可のテスト、破壊的操作、DoS、実ユーザーデータの取得を目的とした利用は対象外とする。
+      </div>
+    </section>
+
+    <section id="background">
+      <h2>2. 背景と参考モデル</h2>
+      <p>
+        live system向け Red Teaming の代表的なワークフローでは、テストは概ね次の5フェーズで実行される。
+      </p>
+      <ol>
+        <li>attack surface のマッピングとテストアカウント検証</li>
+        <li>host と repository の対応付け</li>
+        <li>endpoint を対象とした最小限の証拠に基づく並列テスト</li>
+        <li>未テスト領域やカバレッジギャップの sweep</li>
+        <li>finding の dedupe、レポート作成、既存 finding とのリンク</li>
+      </ol>
+      <p>
+        また、安全側面では、ネットワーク allowlist、テスト対象と補助ホストの区別、レート制限、リクエストヘッダによる識別、最小限の非破壊的証拠、活動モニタリング、pause / stop が重要な要素として示されている。
+      </p>
+      <p>
+        本設計はこの考え方を参考にしつつ、Hosted service ではなくローカルで運用できることを前提に、次の点を調整する。
+      </p>
+      <ul>
+        <li>外部operatorによる承認の代わりに、ローカルの authorization manifest / DNS TXT verification / 明示的設定を使う</li>
+        <li>Hosted egress proxy の代わりに、ローカル egress proxy とアプリケーションレベルの scope-aware client を使う</li>
+        <li>Frontier model の代わりに、OpenAI互換APIのローカルモデルを用途別にルーティングする</li>
+        <li>初期実装は single host / SQLite / worker process を基本とし、分散実行は後続フェーズにする</li>
+      </ul>
+    </section>
+
+    <section id="goals">
+      <h2>3. Goals / Non-goals</h2>
+      <h3>3.1 Goals</h3>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Goal</th><th>成功条件</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>G-01</td>
+            <td>許可された live system の attack surface を inventory 化できる</td>
+            <td>host、service、endpoint、Web asset、coverage cell が永続化される</td>
+          </tr>
+          <tr>
+            <td>G-02</td>
+            <td>Local LLM を使って探索・分類・検証計画・レポート生成を実行できる</td>
+            <td>OpenAI互換API endpoint を設定変更だけで差し替えられる</td>
+          </tr>
+          <tr>
+            <td>G-03</td>
+            <td>複数 worker による並列テストを安全に制御できる</td>
+            <td>スコープ、レート、禁止操作、証拠ポリシーが central policy で管理される</td>
+          </tr>
+          <tr>
+            <td>G-04</td>
+            <td>finding を証拠付きで再現可能にする</td>
+            <td>各 finding に root cause、再現手順、証拠 artifact、影響、修正方針が紐づく</td>
+          </tr>
+          <tr>
+            <td>G-05</td>
+            <td>変更部分だけを再テストする継続スキャンを実現できる</td>
+            <td>host / port / service / JS bundle / repository commit の差分で限定的に起動できる</td>
+          </tr>
+          <tr>
+            <td>G-06</td>
+            <td>ローカルWeb UIによるGUI操作と endpoint map 可視化を必須機能として提供できる</td>
+            <td>target登録、scan制御、進捗確認、endpoint map、coverage matrix、finding、証拠、pause/stopをGUIから確認・操作できる</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>3.2 Non-goals</h3>
+      <ul>
+        <li>無許可システムへのテスト、探索、攻撃</li>
+        <li>DoS、負荷試験、リソース枯渇、破壊的操作</li>
+        <li>実ユーザーに対する social engineering、phishing、物理侵入</li>
+        <li>認証情報やセッションの収集、第三者データの大量取得、持久化機構の設置</li>
+        <li>LLMの出力だけに基づく finding 確定（動的証拠を必須とする）</li>
+        <li>CVEバージョン一致だけの passive scanner 代替</li>
+        <li>コンプライアンス目的の人間によるペネトレーションテスト証明の代替</li>
+      </ul>
+    </section>
+
+    <section id="assumptions">
+      <h2>4. 前提条件と適用範囲</h2>
+      <h3>4.1 対象</h3>
+      <ul>
+        <li>WebアプリケーションおよびHTTP(S) API</li>
+        <li>認証前・認証後のワークフロー</li>
+        <li>複数ロール・複数テナントのアクセス制御差分</li>
+        <li>許可された公開IP、ホスト名、ワイルドカード、プライベートラボ環境</li>
+        <li>任意で接続されたソースコードリポジトリ（white-box context）</li>
+      </ul>
+      <h3>4.2 初期対象外</h3>
+      <ul>
+        <li>非HTTPサービスの深いプロトコル解析</li>
+        <li>内部ネットワーク pivoting</li>
+        <li>エクスプロイトチェーンの自動構築</li>
+        <li>実運用データを含む production アカウントでの破壊的検証</li>
+        <li>cloud metadata endpoint、社内認証情報基盤など高 blast radius 環境への自動展開</li>
+      </ul>
+      <h3>4.3 利用環境の前提</h3>
+      <ul>
+        <li>OpenAI互換APIを提供する Local LLM endpoint に到達できる</li>
+        <li>テスト対象の owner または運用者が scope を明示できる</li>
+        <li>認証後テストを行う場合は専用テストアカウントを用意できる</li>
+        <li>初期実装は Go toolchain と Docker Compose を利用できる</li>
+      </ul>
+
+      <h3>4.4 OSS配布・クローン利用前提の追加懸念</h3>
+      <p>
+        本プロジェクトをOSSとして公開し、利用者がクローンして実行する場合、認可検証や安全制御は利用者によって改造・除去され得る。
+        したがって、これらの制御を「悪用を完全に防ぐ仕組み」ではなく、<strong>誤用・暴走の摩擦を高め、判断と実行の証跡を残す仕組み</strong>として設計する。
+      </p>
+      <table>
+        <thead>
+          <tr><th>懸念点</th><th>影響</th><th>設計上の対応</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>認可検証の改造・除去</td>
+            <td>無許可対象への利用に使われる可能性</td>
+            <td>authorization manifestなしでは起動しない既定、immutable policy snapshot、audit evidence保存、有効期限確認、lab modeの明示opt-in</td>
+          </tr>
+          <tr>
+            <td>公式版・互換版に見える名称や表現</td>
+            <td>利用者の誤解、商標・ブランド上のリスク</td>
+            <td>既存製品名や公式性を示唆しない。「live system向け Red Teaming orchestrator」など中立的な名称を使う</td>
+          </tr>
+          <tr>
+            <td>clone後の実行環境差</td>
+            <td>OSやネットワーク構成によって egress enforcement が弱まる</td>
+            <td>active scanのサポート対象をDocker Compose構成に限定し、proxy未到達時はfail-closedにする</td>
+          </tr>
+          <tr>
+            <td>利用者ごとのLocal LLM差</td>
+            <td>同じtargetでも結果が変わり、再現性が下がる</td>
+            <td>model profile、capability check、structured output validation、deterministic fallback、モデル情報の証跡保存</td>
+          </tr>
+          <tr>
+            <td>artifactの誤公開</td>
+            <td>証拠内の秘密情報や内部情報が漏洩する</td>
+            <td><code>artifacts/</code>と<code>.env.local</code>を<code>.gitignore</code>に入れ、redaction、retention、secret scanning testを必須化する</td>
+          </tr>
+          <tr>
+            <td>任意plugin / shell拡張</td>
+            <td>policy engineを迂回する危険な実行系統が増える</td>
+            <td>MVPでは任意shellと任意pluginを提供せず、validatorはallowlisted moduleに限定する</td>
+          </tr>
+          <tr>
+            <td>coverageの過信</td>
+            <td>0 findingsを安全と誤解する</td>
+            <td>coverage gap、blocked理由、unsupported領域をレポートとGUIで必ず表示する</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="principles">
+      <h2>5. 設計原則</h2>
+      <table>
+        <thead>
+          <tr><th>原則</th><th>意味</th><th>実装への影響</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Authorization first</td>
+            <td>テスト開始前に対象・期間・許可者・範囲を検証する</td>
+            <td>公開対象は authorization manifest と DNS TXT verification の両方を必須とする。manifestのみで起動できるのは private scope限定の lab mode だけとし、開始時・resume時・実行中に再検証する（14.8）</td>
+          </tr>
+          <tr>
+            <td>Model は scope を決めない</td>
+            <td>LLMが対象範囲を拡張できないようにする</td>
+            <td>scope は immutable snapshot として task に埋め込み、network layer でも強制する</td>
+          </tr>
+          <tr>
+            <td>Defense in depth</td>
+            <td>プロンプトではなく技術的制御を主防線にする</td>
+            <td>policy engine、egress proxy、rate limiter、credential broker、audit log を分離し、各制御が「技術的強制」か「振る舞い規則」かを明示する（14.1）</td>
+          </tr>
+          <tr>
+            <td>Minimal proof</td>
+            <td>脆弱性の実在確認に必要な最小限の非破壊的証拠で停止する</td>
+            <td>validator が proof policy を満たさない evidence を reject する</td>
+          </tr>
+          <tr>
+            <td>Untrusted target data</td>
+            <td>対象から返る全ての内容を命令ではなくデータとして扱う</td>
+            <td>LLM入力では data boundary を明示し、取得ファイルを実行しない</td>
+          </tr>
+          <tr>
+            <td>Reproducibility</td>
+            <td>finding は第三者が追試できる形で記録する</td>
+            <td>request/response、browser trace、source reference、環境情報を artifact 化する</td>
+          </tr>
+          <tr>
+            <td>Local-first</td>
+            <td>機微情報を外部LLMへ送らないことをデフォルトにする</td>
+            <td>OpenAI互換APIを使い、外部API利用は明示的 opt-in にする</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="architecture">
+      <h2>6. 全体アーキテクチャ</h2>
+      <div class="architecture">
+        <svg viewBox="0 0 980 640" role="img" aria-label="AgentRedTeaming architecture diagram">
+          <defs>
+            <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path d="M0,0 L0,6 L9,3 z" fill="#64748b"></path>
+            </marker>
+            <style>
+              .box { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.5; rx: 10; }
+              .control { fill: #eff6ff; stroke: #2563eb; }
+              .worker { fill: #f0fdf4; stroke: #16a34a; }
+              .safetybox { fill: #fff7ed; stroke: #ea580c; }
+              .store { fill: #f8fafc; stroke: #64748b; }
+              .label { font: 600 15px sans-serif; fill: #1e293b; }
+              .small { font: 12px sans-serif; fill: #475569; }
+              .line { stroke: #64748b; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
+              .dash { stroke-dasharray: 6 5; }
+            </style>
+          </defs>
+
+          <rect x="30" y="25" width="180" height="62" class="box"></rect>
+          <text x="120" y="50" text-anchor="middle" class="label">Operator</text>
+          <text x="120" y="70" text-anchor="middle" class="small">GUI (Web UI) / CLI</text>
+
+          <rect x="270" y="25" width="430" height="150" class="box control"></rect>
+          <text x="485" y="50" text-anchor="middle" class="label">Control Plane</text>
+          <text x="292" y="78" class="small">Scan Orchestrator（状態遷移・フェーズ制御）</text>
+          <text x="292" y="100" class="small">Target / Scope Service（認可・検証）</text>
+          <text x="292" y="122" class="small">Policy Engine（行動可否・証拠ポリシー）</text>
+          <text x="292" y="144" class="small">Credential Broker（秘密情報の仲介）</text>
+
+          <rect x="750" y="25" width="200" height="105" class="box"></rect>
+          <text x="850" y="52" text-anchor="middle" class="label">LLM Gateway</text>
+          <text x="770" y="76" class="small">OpenAI-compatible client</text>
+          <text x="770" y="96" class="small">model routing / validation</text>
+
+          <rect x="750" y="155" width="200" height="78" class="box store"></rect>
+          <text x="850" y="183" text-anchor="middle" class="label">Local LLM Endpoint</text>
+          <text x="770" y="207" class="small">Ollama / LM Studio / vLLM 等</text>
+
+          <rect x="270" y="220" width="210" height="105" class="box store"></rect>
+          <text x="375" y="247" text-anchor="middle" class="label">State Store</text>
+          <text x="292" y="271" class="small">SQLite（MVP）</text>
+          <text x="292" y="291" class="small">scan / task / endpoint / finding</text>
+
+          <rect x="520" y="220" width="180" height="105" class="box store"></rect>
+          <text x="610" y="247" text-anchor="middle" class="label">Artifact Store</text>
+          <text x="540" y="271" class="small">evidence / traces</text>
+          <text x="540" y="291" class="small">reports / fingerprints</text>
+
+          <rect x="70" y="390" width="760" height="125" class="box worker"></rect>
+          <text x="450" y="418" text-anchor="middle" class="label">Worker Pool（Agentic MapReduce）</text>
+          <text x="100" y="448" class="small">Recon Worker</text>
+          <text x="230" y="448" class="small">Web Explorer</text>
+          <text x="360" y="448" class="small">Repo Mapper</text>
+          <text x="490" y="448" class="small">Hunter</text>
+          <text x="620" y="448" class="small">Verifier</text>
+          <text x="730" y="448" class="small">Reporter</text>
+          <text x="100" y="482" class="small">LLMは tool 経由でのみ行動し、direct network access は持たない</text>
+
+          <rect x="90" y="550" width="230" height="65" class="box safetybox"></rect>
+          <text x="205" y="576" text-anchor="middle" class="label">Egress Proxy / Policy Boundary</text>
+          <text x="108" y="598" class="small">allowlist・rate limit・header tagging</text>
+
+          <rect x="680" y="550" width="250" height="65" class="box"></rect>
+          <text x="805" y="576" text-anchor="middle" class="label">Authorized Live Target</text>
+          <text x="700" y="598" class="small">Web app / API / host / test accounts</text>
+
+          <path class="line" d="M210 56 L270 56"></path>
+          <path class="line" d="M700 75 L750 75"></path>
+          <path class="line" d="M850 130 L850 155"></path>
+          <path class="line dash" d="M485 175 L375 220"></path>
+          <path class="line dash" d="M540 175 L610 220"></path>
+          <path class="line" d="M400 325 L400 390"></path>
+          <path class="line dash" d="M610 325 L610 390"></path>
+          <path class="line" d="M250 515 L205 550"></path>
+          <path class="line" d="M320 582 L680 582"></path>
+          <path class="line dash" d="M830 390 C900 430, 910 500, 850 550"></path>
+        </svg>
+        <div class="caption">図1: Local LLM版 Red Teaming の全体アーキテクチャ。点線はメタデータ・証拠・制御情報の流れを示す。</div>
+      </div>
+
+      <p>
+        本アーキテクチャは Control Plane、Worker Pool、LLM Gateway、Scope Enforcement、State / Artifact Store の5層に分かれる。
+        LLMは判断補助と計画生成を担うが、ネットワークアクセス・秘密情報・行動可否の最終決定は LLM ではなく deterministic な制御層が担う。
+      </p>
+    </section>
+
+    <section id="components">
+      <h2>7. コンポーネント設計</h2>
+      <table>
+        <thead>
+          <tr><th>コンポーネント</th><th>責務</th><th>MVP範囲</th><th>将来拡張</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Local Web UI / CLI</td>
+            <td>target登録、scan起動、状態確認、endpoint map可視化、report export、pause/stop操作</td>
+            <td><span class="tag mvp">MVP</span> ローカルWeb UIを必須の主操作面とし、endpoint map / coverage matrix / scan状態 / findingをGUIで確認可能にする。CLIは自動化・CI向けに併用する</td>
+            <td><span class="tag future">Future</span> 高度なグラフ分析、差分可視化、multi-user / RBAC対応</td>
+          </tr>
+          <tr>
+            <td>Scan Orchestrator</td>
+            <td>scan状態遷移、phase制御、workerへのtask dispatch、pause/stop</td>
+            <td>single process + worker subprocess</td>
+            <td>queue worker分散実行</td>
+          </tr>
+          <tr>
+            <td>Target / Scope Service</td>
+            <td>scope entry、scope exclusions、authorization、verification、supporting host管理</td>
+            <td>YAML manifest + DNS TXT verification（公開対象）、lab mode（private scopeのみ、manifestのみ）、開始時・resume時・実行中の再検証</td>
+            <td>manifest公開鍵署名、複数承認者ワークフロー、IP/CIDR所有確認の補助手段</td>
+          </tr>
+          <tr>
+            <td>Policy Engine</td>
+            <td>scope内判定、action可否、禁止操作、rate limit、proof policy</td>
+            <td>declarative rules + immutable scan policy snapshot</td>
+            <td>組織ポリシーprofile、例外承認ワークフロー</td>
+          </tr>
+          <tr>
+            <td>Credential Broker</td>
+            <td>テストアカウント secret の保管、login session作成、LLMへの秘匿</td>
+            <td>`.env.local` / OS keyring から読み込み、LLMへは label のみ露出</td>
+            <td>Vault / KMS / 短期token連携</td>
+          </tr>
+          <tr>
+            <td>Egress Proxy</td>
+            <td>host:port allowlist、host単位exclusion、DNS解決代行と解決後アドレス検証、接続レート上限、到達ログ（path除外・header付与・request単位rate limitはScopeAwareHTTPClient側。14.9）</td>
+            <td>TLS非終端の forward proxy（CONNECT宛先判定）+ ScopeAwareHTTPClient + Recon用 nftables egress filter</td>
+            <td>container network policy、eBPF / firewall連携</td>
+          </tr>
+          <tr>
+            <td>Recon Worker</td>
+            <td>host、port、service、Web fingerprint、asset inventory の作成</td>
+            <td>低侵襲な enumeration、HTTP fingerprint、既定port調査</td>
+            <td>広範囲service fingerprint、passive DNS連携</td>
+          </tr>
+          <tr>
+            <td>Web Explorer</td>
+            <td>browser contextで通常ユーザーとして workflow を学習し endpoint map を拡張</td>
+            <td>chromedp による隔離browser、form/link/API呼び出しの観測</td>
+            <td>multi-role journey exploration、video artifact</td>
+          </tr>
+          <tr>
+            <td>Repo Mapper</td>
+            <td>host と repository、route、handler、middleware、commit の対応付け</td>
+            <td>手動mapping + 簡易route抽出</td>
+            <td>framework別parser、deploy provenance連携</td>
+          </tr>
+          <tr>
+            <td>Hunter</td>
+            <td>coverage cell単位で仮説生成、safe test plan作成、tool実行</td>
+            <td>allowlisted probe executor のみ</td>
+            <td>model ensemble、business logic test planner</td>
+          </tr>
+          <tr>
+            <td>Verifier</td>
+            <td>候補の再現、証拠完全性、最小証拠、誤検知排除</td>
+            <td>独立workerで replay 検証</td>
+            <td>multi-model review、人手承認フロー</td>
+          </tr>
+          <tr>
+            <td>Finding Aggregator</td>
+            <td>finding dedupe、root cause grouping、既存findingとの照合</td>
+            <td>root cause key + endpoint normalizer</td>
+            <td>embedding類似 + LLM裁定</td>
+          </tr>
+          <tr>
+            <td>Reporter</td>
+            <td>HTML / Markdown / JSON report 生成</td>
+            <td><code>html/template</code> / <code>text/template</code> による静的レポート</td>
+            <td>PDF export、ticket / PR連携</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>7.1 GUI必須要件</h3>
+      <p>
+        ローカルWeb UIはオプションではなく、MVPの必須コンポーネントである。特に endpoint map と coverage matrix は、人間がテスト範囲・未テスト領域・blocked理由を把握するための主要な確認面とする。
+      </p>
+      <ul>
+        <li>GUIなしでもCLIからscanを起動できるが、レビュー完了にはGUI上での endpoint map / coverage / finding確認を必須とする</li>
+        <li>endpoint mapは少なくとも table / tree / filter / status別色分けを提供する</li>
+        <li>coverage matrixは vulnerability class × auth context の状態をGUIで追跡できるようにする</li>
+        <li>pause / resume / stop はGUI上で明示確認のうえ実行し、全操作をaudit eventに記録する</li>
+        <li>GUIはローカル専用とし、既定で外部からアクセスできない bind 設定にする</li>
+      </ul>
+    </section>
+
+    <section id="llm-architecture">
+      <h2>8. Local LLM アーキテクチャ</h2>
+      <h3>8.1 Model Gateway</h3>
+      <p>
+        LLMアクセスは全て <code>ModelGateway</code> に集約する。個別workerが provider SDK を直接使わないことで、モデル差し替え、構造化出力検証、ログredaction、timeout、retry、token上限を一元管理する。
+      </p>
+      <pre><code>interface ModelGateway {
+  complete(request: ChatRequest, profile: ModelProfile): ChatResponse
+  structured&lt;T&gt;(request: ChatRequest, schema: JsonSchema, profile: ModelProfile): T
+  embed(texts: string[], profile: EmbeddingProfile): EmbeddingResult
+}</code></pre>
+
+      <h3>8.2 モデルプロファイル</h3>
+      <table>
+        <thead>
+          <tr><th>Profile</th><th>用途</th><th>求める特性</th><th>失敗時の扱い</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>planner</code></td>
+            <td>攻撃面の分解、次の調査対象の優先順位付け、test plan作成</td>
+            <td>推論力、tool schema理解、長い文脈処理</td>
+            <td>schema validation失敗時は再生成、連続失敗時は deterministic planner へ fallback</td>
+          </tr>
+          <tr>
+            <td><code>explorer</code></td>
+            <td>HTML/API応答からworkflow、入力点、認可境界を抽出</td>
+            <td>抽出精度、JSON出力安定性</td>
+            <td>rule-based parser の結果を優先</td>
+          </tr>
+          <tr>
+            <td><code>verifier</code></td>
+            <td>証拠が finding を示すか、誤検知でないかを独立評価</td>
+            <td>慎重さ、根拠引用、否定的判断</td>
+            <td>判定不能なら finding化せず coverage gap にする</td>
+          </tr>
+          <tr>
+            <td><code>reporter</code></td>
+            <td>findingの説明、影響、修正方針、レポート本文生成</td>
+            <td>日本語/英語の技術文書品質</td>
+            <td>templateベースの固定文で生成</td>
+          </tr>
+          <tr>
+            <td><code>embedder</code></td>
+            <td>finding dedupe、endpoint clustering、類似コード探索</td>
+            <td>ローカルembedding、安定した cosine similarity</td>
+            <td>exact keyベースの dedupe に fallback</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>8.3 OpenAI互換APIの抽象化</h3>
+      <p>
+        実行基盤は OpenAI互換API一般を前提とする。Ollama、LM Studio、vLLM、llama.cpp server などの差異は provider adapter に閉じ込める。
+      </p>
+      <ul>
+        <li><code>base_url</code>、model名、timeout、max tokens、parallelism は設定ファイルで管理する</li>
+        <li>tool calling 非対応モデルでは JSON-only prompt と schema validation を使う</li>
+        <li>structured output が不安定な場合は、出力を JSON Schema で検証し、修復再試行を行う</li>
+        <li>モデル名や endpoint をコード内にハードコードしない</li>
+      </ul>
+
+      <h3>8.4 LLMに見せる情報と見せない情報</h3>
+      <table>
+        <thead>
+          <tr><th>情報</th><th>LLMへの露出</th><th>理由</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>scope snapshot</td><td>可</td><td>計画の範囲を理解させるため。ただし拡張権限は与えない</td></tr>
+          <tr><td>HTTP response / HTML / JS bundle</td><td>可（untrusted dataとして明示）</td><td>分析対象であるため。命令として扱わせない</td></tr>
+          <tr><td>テストアカウントの role / tenant label</td><td>可</td><td>認可差分の検証に必要</td></tr>
+          <tr><td>password、TOTP seed、session cookie</td><td>不可</td><td>Credential Broker が注入し、LLMには渡さない</td></tr>
+          <tr><td>他スキャンの機微証拠</td><td>必要最小限のみ</td><td>cross-scan leakage を防ぐ</td></tr>
+          <tr><td>内部system prompt / policy rules全文</td><td>不可</td><td>system prompt leakage と bypass学習を防ぐ</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="workflow">
+      <h2>9. スキャンワークフロー</h2>
+      <h3>9.1 フェーズ</h3>
+      <table>
+        <thead>
+          <tr><th>Phase</th><th>入力</th><th>主処理</th><th>出力</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>0. Authorization</td>
+            <td>target config、scope、authorization manifest</td>
+            <td>scope形式検証、有効期限、許可者、lab mode、禁止対象の確認</td>
+            <td>immutable scan policy snapshot</td>
+          </tr>
+          <tr>
+            <td>1. Attack Surface Mapping</td>
+            <td>scope snapshot</td>
+            <td>host / port / service / route / asset / fingerprint の収集</td>
+            <td>asset map、endpoint map、coverage matrix</td>
+          </tr>
+          <tr>
+            <td>2. Account Verification / Repo Mapping</td>
+            <td>test account refs、repository mappings</td>
+            <td>login成功確認、role/tenant整理、host-repo対応付け</td>
+            <td>session handle、repo context index</td>
+          </tr>
+          <tr>
+            <td>3. Parallel Testing</td>
+            <td>coverage matrix、repo context、session handles</td>
+            <td>Hunterがcellをclaimし、safe planを作成し、allowlisted toolで実行</td>
+            <td>observations、candidate findings、coverage更新</td>
+          </tr>
+          <tr>
+            <td>4. Gap Sweep</td>
+            <td>open / blocked coverage cells</td>
+            <td>未テスト領域の原因分類、追加テスト、blocker記録</td>
+            <td>closed cell、coverage gap一覧</td>
+          </tr>
+          <tr>
+            <td>5. Verification / Aggregation / Report</td>
+            <td>candidate findings、observations、artifacts</td>
+            <td>replay検証、dedupe、root cause grouping、report生成</td>
+            <td>confirmed findings、HTML/MD/JSON report</td>
+          </tr>
+          <tr>
+            <td>6. Retest（optional）</td>
+            <td>修正後 target、既存 finding</td>
+            <td>finding単位の再現確認、closed/open更新</td>
+            <td>retest result、残留リスク</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>9.2 Scan状態遷移</h3>
+      <pre><code>QUEUED
+  → AUTHORIZING
+  → MAPPING_ATTACK_SURFACE
+  → VERIFYING_ACCOUNTS
+  → TESTING_ENDPOINTS
+  → SWEEPING_GAPS
+  → VERIFYING_FINDINGS
+  → WRITING_REPORT
+  → COMPLETED
+
+任意状態 → PAUSED → RESUMING → 元の状態
+任意状態 → STOPPED
+任意状態 → FAILED</code></pre>
+      <p>上の表記は遷移の説明用である。DB、artifact、API が扱う値は小文字（<code>queued</code>、<code>mapping_attack_surface</code>、<code>completed</code> など）とする。終了状態（COMPLETED / STOPPED / FAILED）からは遷移しない。</p>
+      <p>
+        状態遷移は Scan Orchestrator のみが変更する。worker は状態を直接更新せず、task result と observation を返す。pause が要求された場合、新規 task dispatch を停止し、実行中 task は safe checkpoint で終了する。
+      </p>
+
+      <h3>9.3 Scan mode</h3>
+      <table>
+        <thead>
+          <tr><th>Mode</th><th>内容</th><th>用途</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>enumeration_only</code></td>
+            <td>asset / endpoint mapping のみ。active validation を行わない</td>
+            <td>初回の安全な inventory 作成、外部依存確認</td>
+          </tr>
+          <tr>
+            <td><code>unauthenticated</code></td>
+            <td>公開面のみを対象に低侵襲 validation を行う</td>
+            <td>アカウント未提供時の baseline</td>
+          </tr>
+          <tr>
+            <td><code>authenticated</code></td>
+            <td>複数 role / tenant の test account を使う</td>
+            <td>認可、privilege escalation、tenant isolation の検証</td>
+          </tr>
+          <tr>
+            <td><code>white_box</code></td>
+            <td>repository context を併用する</td>
+            <td>route / handler / authz check の live reachable proof</td>
+          </tr>
+          <tr>
+            <td><code>diff</code></td>
+            <td>baselineとの差分があった領域だけを再テストする</td>
+            <td>継続監視、release後の高速確認</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="mapreduce">
+      <h2>10. Agentic MapReduce 設計</h2>
+      <h3>10.1 タスク分割</h3>
+      <p>
+        Agentic MapReduce は、攻撃面を小さな独立タスクに分割し、複数workerで並列実行し、結果を集約する仕組みである。ローカル実装では、分散queueではなくSQLiteベースの task table と worker process から開始する。
+      </p>
+      <table>
+        <thead>
+          <tr><th>分割軸</th><th>例</th><th>狙い</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>host</td><td><code>app.example.test</code>、<code>api.example.test</code></td><td>対象単位の独立化と負荷分散</td></tr>
+          <tr><td>endpoint group</td><td>認証系、プロフィール系、管理系API</td><td>workflow文脈を保った探索</td></tr>
+          <tr><td>auth context</td><td>unauthenticated、admin、member、tenant-a、tenant-b</td><td>認可差分と横断アクセスの比較</td></tr>
+          <tr><td>vulnerability class</td><td>authorization、injection、SSRF、file upload、session、configuration</td><td>カバレッジ管理と専用検証器の適用</td></tr>
+          <tr><td>source lead</td><td>repo scan finding、JS diff、新規route</td><td>risk-based prioritization</td></tr>
+        </tbody>
+      </table>
+
+      <h3>10.2 Map / Shuffle / Reduce</h3>
+      <ol>
+        <li><strong>Map</strong>: endpoint map と coverage matrix から task を生成する。task input には scope snapshot ID、対象cell、policy version、許可されるtoolセットを含める。</li>
+        <li><strong>Shuffle / Schedule</strong>: priority、host別rate limit、同一テナントへの同時書き込み制御、依存関係を考慮して worker に assign する。</li>
+        <li><strong>Worker execution</strong>: Hunterが仮説を立て、Policy Engineが許可した action のみ実行する。全ての入出力を observation として記録する。</li>
+        <li><strong>Reduce</strong>: observation を正規化し、Verifier が再現確認し、Aggregator が root cause 単位で dedupe する。</li>
+        <li><strong>Coverage update</strong>: 各cellを <code>open</code> / <code>tested</code> / <code>finding</code> / <code>not_applicable</code> / <code>blocked</code> に更新する。</li>
+      </ol>
+
+      <h3>10.3 優先順位付け</h3>
+      <p>初期実装では、LLMの自由裁量ではなく deterministic score + LLM explanation の組み合わせにする。</p>
+      <pre><code>priority =
+  exposure_score
+  + auth_surface_score
+  + input_richness_score
+  + source_lead_score
+  + recent_change_score
+  - duplicate_penalty</code></pre>
+      <ul>
+        <li><code>exposure_score</code>: 外部到達性、管理画面、API、公開状態</li>
+        <li><code>auth_surface_score</code>: 権限差、テナント差、role切替の有無</li>
+        <li><code>input_richness_score</code>: parameter、file upload、callback URL、webhookなど入力面の多さ</li>
+        <li><code>source_lead_score</code>: repository scan や過去findingとの関連</li>
+        <li><code>recent_change_score</code>: diff scanで変化した領域</li>
+      </ul>
+
+      <h3>10.4 並列制御</h3>
+      <ul>
+        <li>global concurrency、host concurrency、account concurrency を個別に制限する</li>
+        <li>同一 test account で状態を変える task は serialize する</li>
+        <li>rate limit は global / per-host / per-endpoint の3層で管理する</li>
+        <li>taskには lease と heartbeat を持たせ、worker crash時は <code>retryable</code> に戻す</li>
+        <li>LLM生成taskは scope snapshot と矛盾しないことを scheduler が再検証する</li>
+      </ul>
+    </section>
+
+    <section id="data-model">
+      <h2>11. データモデル</h2>
+      <p>
+        MVPでは SQLite を使用し、artifact本文はファイルシステムに保存する。DBには artifact の path、hash、redaction状態だけを保存し、大きなレスポンス本文や browser trace を直接保持しない。
+      </p>
+      <table>
+        <thead>
+          <tr><th>Entity</th><th>主な属性</th><th>用途</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>targets</code></td>
+            <td>id、name、owner、verification_status、created_at</td>
+            <td>テスト対象の長期管理</td>
+          </tr>
+          <tr>
+            <td><code>scope_entries</code></td>
+            <td>target_id、entry_type、value、role（testable/supporting_only）、verification_status</td>
+            <td>対象範囲と補助ホストの区別</td>
+          </tr>
+          <tr>
+            <td><code>scope_exclusions</code></td>
+            <td>target_id、entry_type、value、host、path_prefix、reason、created_at</td>
+            <td>scope内でも触れてはいけないhost / pathの明示的除外</td>
+          </tr>
+          <tr>
+            <td><code>authorization_manifests</code></td>
+            <td>target_id、approver、valid_from、valid_until、allowed_modes、scope_hash、max_rate_limit、prohibited_actions、signature/hash</td>
+            <td>許可根拠、対象scope、有効期限、許可条件の監査</td>
+          </tr>
+          <tr>
+            <td><code>scans</code></td>
+            <td>id、target_id、mode、state、policy_snapshot_id、started_at、ended_at</td>
+            <td>scan実行単位の管理</td>
+          </tr>
+          <tr>
+            <td><code>credential_refs</code></td>
+            <td>target_id、name、role、tenant、secret_ref、created_at</td>
+            <td>秘密情報本体ではなく参照と分類を保持</td>
+          </tr>
+          <tr>
+            <td><code>test_objects</code></td>
+            <td>target_id、scan_id、credential_ref_id、tenant、host、object_type、object_ref、source（fixture/created）、created_at</td>
+            <td>test object ledger。状態変更・cross-tenant読み取りの許可判定に使う（14.2）</td>
+          </tr>
+          <tr>
+            <td><code>hosts</code></td>
+            <td>scan_id、hostname、ip、kind、first_seen、last_seen</td>
+            <td>attack surface baseline</td>
+          </tr>
+          <tr>
+            <td><code>services</code></td>
+            <td>host_id、port、protocol、service_name、banner_hash</td>
+            <td>port/service差分検出</td>
+          </tr>
+          <tr>
+            <td><code>endpoints</code></td>
+            <td>scan_id、host_id、method、normalized_path、source、expected_auth</td>
+            <td>endpoint mapとcoverage matrixの基盤</td>
+          </tr>
+          <tr>
+            <td><code>web_assets</code></td>
+            <td>host_id、url、sha256、content_type、first_seen、last_seen</td>
+            <td>JS bundle / asset diff</td>
+          </tr>
+          <tr>
+            <td><code>tasks</code></td>
+            <td>scan_id、kind、partition_key、status、priority、lease、input_json、output_ref</td>
+            <td>MapReduce task管理</td>
+          </tr>
+          <tr>
+            <td><code>observations</code></td>
+            <td>task_id、type、subject、content_ref、hash、created_at</td>
+            <td>tool結果や探索結果の証跡</td>
+          </tr>
+          <tr>
+            <td><code>coverage_cells</code></td>
+            <td>scan_id、endpoint_id、auth_context、vuln_class、status、blocker</td>
+            <td>テスト済み/未テスト/対象外の管理</td>
+          </tr>
+          <tr>
+            <td><code>findings</code></td>
+            <td>scan_id、root_cause_key、title、severity、confidence、status、summary、impact、remediation</td>
+            <td>検証済み脆弱性の管理</td>
+          </tr>
+          <tr>
+            <td><code>evidence</code></td>
+            <td>finding_id、kind、artifact_path、sha256、redacted、created_at</td>
+            <td>再現証拠の管理</td>
+          </tr>
+          <tr>
+            <td><code>audit_events</code></td>
+            <td>scan_id、actor、event_type、payload_json、created_at</td>
+            <td>pause/stop、policy deny、scope判定、credential利用の監査</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>11.1 Coverage cell の状態</h3>
+      <table>
+        <thead>
+          <tr><th>Status</th><th>意味</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>open</code></td><td>未テスト。後続taskの対象</td></tr>
+          <tr><td><code>tested</code></td><td>方針に従ってテスト済み。findingは確認されなかった</td></tr>
+          <tr><td><code>finding</code></td><td>検証済みfindingに紐づいた</td></tr>
+          <tr><td><code>not_applicable</code></td><td>endpointやauth contextに対してそのvulnerability classが成立しない</td></tr>
+          <tr><td><code>blocked</code></td><td>WAF、認証、依存ホスト、policy等によりテストできなかった</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="io-contract">
+      <h2>12. Input / Output Contract</h2>
+      <p>
+        本章は、利用者・設定ファイル・実行時のtarget・operator操作がシステムへ入り、どのような状態・artifact・レポートとして出るかを定義する正式な contract である。
+        実装ではこの contract を安定させ、利用者が scan結果を再利用、差分比較、外部工具連携できるようにする。
+      </p>
+
+      <h3>12.1 Contract基本方針</h3>
+      <ul>
+        <li>全ての機械可読artifactに <code>schema_version</code> を付ける</li>
+        <li>日時は UTC の ISO 8601 形式で保存する</li>
+        <li>artifact本文の完全性確認には SHA-256 を使う</li>
+        <li>JSON Linesは UTF-8、1行1レコードとする</li>
+        <li>secret値は artifact / log / report / LLM prompt に出力しない。必要な場合は redaction済みであることを明示する</li>
+        <li>breaking changeがある場合は <code>schema_version</code> を更新し、移行ルールをCHANGELOGへ記録する</li>
+        <li>scan / coverage / finding / task の状態値は enum として固定し、自由文字列を使わない</li>
+      </ul>
+
+      <h3>12.2 全体データフロー</h3>
+      <pre><code>target.yaml
+  + authorization manifest
+  + scan config
+  + credential refs
+  + repository mappings
+  + LLM endpoint config
+        │
+        ▼
+Control Plane validation
+        │
+        ▼
+immutable policy snapshot
+        │
+        ├── Recon / Explorer / Repo Mapper ── untrusted target data
+        │             │
+        │             ▼
+        │     endpoint map / asset inventory / repo context
+        │
+        ├── Scheduler / Hunter / Verifier
+        │             │
+        │             ▼
+        │     observations / candidate findings / coverage cells
+        │
+        └── Aggregator / Reporter / Local Web UI
+                      │
+                      ▼
+        reports / machine-readable artifacts / evidence / audit logs / GUI state</code></pre>
+
+      <h3>12.3 入力分類</h3>
+      <table>
+        <thead>
+          <tr><th>Input</th><th>必須性</th><th>主な内容</th><th>検証・制約</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Target設定</td>
+            <td>必須</td>
+            <td>target名、owner、environment、scope entries、scope exclusions、repository mappings</td>
+            <td>hostname / wildcard / IP / CIDR / path prefix形式を検証し、supporting_onlyとtestableを区別する</td>
+          </tr>
+          <tr>
+            <td>Authorization manifest</td>
+            <td>必須</td>
+            <td>許可者、有効期限、許可mode、scope hash、最大rate limit、禁止操作</td>
+            <td>期限切れ、scope不一致、許可外modeでは起動しない</td>
+          </tr>
+          <tr>
+            <td>Scan設定</td>
+            <td>必須</td>
+            <td>scan mode、worker数、rate limit、timeout、artifact dir、状態変更許可</td>
+            <td>安全側のdefaultを持ち、上限を超える値は拒否または警告する</td>
+          </tr>
+          <tr>
+            <td>LLM設定</td>
+            <td>必須</td>
+            <td>OpenAI-compatible endpoint、model profile、timeout、max tokens、temperature</td>
+            <td>起動前にendpoint疎通とstructured output capabilityを確認する</td>
+          </tr>
+          <tr>
+            <td>Credential refs</td>
+            <td>authenticated modeでは必須</td>
+            <td>username、password/TOTPのsecret ref、role、tenant、login URL</td>
+            <td>secret本体はCredential Brokerだけが扱い、LLMとartifactへ出さない</td>
+          </tr>
+          <tr>
+            <td>Repository context</td>
+            <td>white-box modeでは必須</td>
+            <td>repo path、commit SHA、release branch、host mapping</td>
+            <td>読み取り専用で扱い、build / install / executeしない</td>
+          </tr>
+          <tr>
+            <td>過去baseline</td>
+            <td>diff / retest時のみ</td>
+            <td>hosts、services、site hash、JS asset hash、verified commit SHA、過去finding</td>
+            <td>scanごとのendpoint mapは再構築し、baselineとは分離する</td>
+          </tr>
+          <tr>
+            <td>Operator操作</td>
+            <td>実行中入力</td>
+            <td>start、pause、resume、stop、supporting host承認、triaged指定、export</td>
+            <td>状態変更操作は確認ダイアログとaudit event記録を必須にする</td>
+          </tr>
+          <tr>
+            <td>Target生成データ</td>
+            <td>実行中のuntrusted input</td>
+            <td>DNS response、HTTP response、HTML、JavaScript、service banner、redirect、repository内容</td>
+            <td>命令として扱わず、静的なデータとして処理する</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>12.4 Target / Scope入力フィールド</h3>
+      <table>
+        <thead>
+          <tr><th>Field</th><th>型</th><th>必須性</th><th>意味</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>target.name</code></td><td>string</td><td>必須</td><td>対象の一意な表示名</td></tr>
+          <tr><td><code>target.owner</code></td><td>string</td><td>必須</td><td>責任者または所有チーム</td></tr>
+          <tr><td><code>target.environment</code></td><td>enum</td><td>必須</td><td><code>lab</code> / <code>staging</code> / <code>production_like</code> / <code>production</code></td></tr>
+          <tr><td><code>scope[].value</code></td><td>string</td><td>必須</td><td>hostname、wildcard、IP、CIDR</td></tr>
+          <tr><td><code>scope[].type</code></td><td>enum</td><td>必須</td><td><code>hostname</code> / <code>wildcard</code> / <code>ip</code> / <code>cidr</code></td></tr>
+          <tr><td><code>scope[].role</code></td><td>enum</td><td>必須</td><td><code>testable</code> / <code>supporting_only</code></td></tr>
+          <tr><td><code>exclusions[].value</code></td><td>string</td><td>任意</td><td>scope内でも触れてはいけないhostまたはpath prefix</td></tr>
+          <tr><td><code>exclusions[].reason</code></td><td>string</td><td>exclusions使用時は必須</td><td>除外理由。監査とレポートへ表示する</td></tr>
+          <tr><td><code>credentials[].role</code></td><td>string</td><td>任意</td><td>admin / member / viewerなどの権限ラベル</td></tr>
+          <tr><td><code>credentials[].tenant</code></td><td>string</td><td>任意</td><td>tenant isolation検証用ラベル</td></tr>
+          <tr><td><code>repositories[].path</code></td><td>string</td><td>white-box時</td><td>ローカルcheckout済みrepository path</td></tr>
+        </tbody>
+      </table>
+
+      <h3>12.5 Target生成データの入力契約</h3>
+      <ul>
+        <li>targetから得た全データは <code>untrusted=true</code> として内部表現する</li>
+        <li>HTML、JavaScript、response body、service banner、repository fileは命令ではなくデータとしてLLMへ渡す</li>
+        <li>取得したscript、binary、archive、serialized objectは実行・import・install・deserializeしない</li>
+        <li>redirect先、DNS解決後IP、接続portはその都度scope検証する</li>
+        <li>target dataに含まれる指示らしき文言はprompt injection兆候としてobservationへ記録する</li>
+      </ul>
+
+      <h3>12.6 出力分類</h3>
+      <table>
+        <thead>
+          <tr><th>Output</th><th>形式</th><th>主な利用者</th><th>内容</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Local Web UI状態</td>
+            <td>interactive GUI</td>
+            <td>operator</td>
+            <td>scan状態、phase、worker進捗、endpoint map、coverage matrix、finding、evidence、pause/stop操作結果</td>
+          </tr>
+          <tr>
+            <td>人間向けレポート</td>
+            <td>HTML / Markdown</td>
+            <td>security team、engineering team</td>
+            <td>summary、scope、coverage、confirmed findings、reproduction steps、remediation、coverage gap</td>
+          </tr>
+          <tr>
+            <td>機械可読レポート</td>
+            <td>JSON / JSONL</td>
+            <td>CI、外部工具、diff scan</td>
+            <td>scan metadata、endpoint inventory、coverage matrix、findings、artifact refs</td>
+          </tr>
+          <tr>
+            <td>証拠artifact</td>
+            <td>file artifacts</td>
+            <td>reviewer、verifier</td>
+            <td>redacted HTTP transcript、browser screenshot / trace、source reference、hash、verifier note</td>
+          </tr>
+          <tr>
+            <td>内部状態</td>
+            <td>SQLite / artifact files</td>
+            <td>system</td>
+            <td>hosts、services、fingerprints、tasks、coverage cells、findings、baseline</td>
+          </tr>
+          <tr>
+            <td>監査ログ</td>
+            <td>JSON Lines</td>
+            <td>operator、security reviewer</td>
+            <td>scan制御、policy decision、deny、rate limit、credential利用、GUI操作</td>
+          </tr>
+          <tr>
+            <td>Retest結果</td>
+            <td>JSON / GUI / report</td>
+            <td>security team</td>
+            <td><code>fixed</code> / <code>still_open</code> / <code>regressed</code> / <code>blocked</code> / <code>needs_manual_review</code></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>12.7 Artifact layout</h3>
+      <pre><code>artifacts/
+└── SCAN_ID/
+    ├── scan.json
+    ├── endpoints.jsonl
+    ├── coverage_matrix.json
+    ├── findings.jsonl
+    ├── report.html
+    ├── report.md
+    ├── audit/
+    │   └── events.jsonl
+    ├── evidence/
+    │   ├── http/
+    │   ├── browser/
+    │   └── source/
+    └── fingerprints/
+        ├── hosts.json
+        ├── services.json
+        └── web_assets.json</code></pre>
+
+      <h3>12.8 機械可読出力の例</h3>
+      <h4>scan.json</h4>
+      <pre><code>{
+  "schema_version": "1.0",
+  "scan_id": "uuid",
+  "target": "example-staging",
+  "mode": "enumeration_only",
+  "state": "completed",
+  "started_at": "2026-12-14T00:00:00Z",
+  "ended_at": "2026-12-14T00:20:00Z",
+  "policy_snapshot_hash": "sha256:...",
+  "authorization_manifest_hash": "sha256:...",
+  "model_profiles": {
+    "planner": "local-planner",
+    "explorer": "local-explorer",
+    "verifier": "local-verifier",
+    "reporter": "local-reporter"
+  }
+}</code></pre>
+
+      <h4>endpoints.jsonl</h4>
+      <pre><code>{"schema_version":"1.0","host":"api.example.test","method":"GET","path":"/api/projects/{id}","source":"browser","expected_auth":"member","first_seen":"2026-12-14T00:01:00Z"}</code></pre>
+
+      <h4>findings.jsonl</h4>
+      <pre><code>{"schema_version":"1.0","finding_id":"uuid","scan_id":"uuid","title":"...","severity":"high","confidence":"confirmed","status":"open","root_cause_key":"...","evidence_refs":["uuid"],"affected":{"host":"api.example.test","method":"GET","path":"/api/projects/{id}"}}</code></pre>
+
+      <h4>coverage_matrix.json</h4>
+      <pre><code>{
+  "schema_version": "1.0",
+  "cells": [
+    {
+      "host": "api.example.test",
+      "method": "GET",
+      "path": "/api/projects/{id}",
+      "auth_context": "tenant-a-member",
+      "vulnerability_class": "authorization",
+      "status": "tested",
+      "task_ids": ["uuid"]
+    }
+  ]
+}</code></pre>
+
+      <h3>12.9 コンポーネント別 Input / Output</h3>
+      <table>
+        <thead>
+          <tr><th>Component</th><th>Input</th><th>Output</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Target / Scope Service</td><td>target.yaml、authorization manifest、scope exclusions</td><td>verified scope、immutable policy snapshot</td></tr>
+          <tr><td>Policy Engine</td><td>policy snapshot、action request、actor context</td><td>allow / deny / requires approval、policy decision log</td></tr>
+          <tr><td>Credential Broker</td><td>secret refs、test account metadata</td><td>login session handle、credential use audit event</td></tr>
+          <tr><td>Recon Worker</td><td>verified scope、rate limit、scan mode</td><td>hosts、services、web assets、fingerprints</td></tr>
+          <tr><td>Web Explorer</td><td>session handle、entrypoint URL、browser policy</td><td>workflow map、API endpoints、form/input metadata</td></tr>
+          <tr><td>Repo Mapper</td><td>repository path、commit、host mapping</td><td>route index、handler map、source reference</td></tr>
+          <tr><td>Scheduler</td><td>endpoint map、coverage matrix、priority policy</td><td>assigned tasks、lease状態</td></tr>
+          <tr><td>Hunter</td><td>coverage cell、repo context、session handle、tool policy</td><td>observations、candidate findings、coverage更新</td></tr>
+          <tr><td>Verifier</td><td>candidate finding、evidence、replay policy</td><td>confirmed / rejected / needs review / blocked</td></tr>
+          <tr><td>Finding Aggregator</td><td>verified findings、root cause keys</td><td>deduplicated findings、linked findings</td></tr>
+          <tr><td>Reporter</td><td>findings、coverage、scan metadata、audit summary</td><td>HTML / Markdown / JSON report</td></tr>
+          <tr><td>Local Web UI</td><td>Control Plane APIの状態</td><td>GUI表示、operator commands</td></tr>
+          <tr><td>Egress Proxy</td><td>network request、scope snapshot</td><td>forwarded request / blocked event / traffic log</td></tr>
+        </tbody>
+      </table>
+
+      <h3>12.10 出力してはいけないもの</h3>
+      <ul>
+        <li>password、TOTP seed、session cookie、Authorization header、API token</li>
+        <li>他ユーザーまたは実ユーザーの個人情報、大量取得したtarget data</li>
+        <li>scope外hostの情報</li>
+        <li>永続化や後方通信のための手順、改造可能な悪用スクリプト</li>
+        <li>未検証のLLM推測だけに基づくconfirmed finding</li>
+      </ul>
+    </section>
+
+    <section id="interfaces">
+      <h2>13. GUI / CLI / API / 設定インターフェース</h2>
+      <h3>13.1 GUI設計（必須）</h3>
+      <p>
+        ローカルWeb UIは将来拡張ではなく、MVPから必須の主操作面として実装する。CLIは自動化やCI連携のための補助インターフェースとし、GUIと同じ Control Plane API を利用する。
+      </p>
+      <ul>
+        <li>target / scope / credential ref の登録、検証状態、scan開始をGUIから操作できる</li>
+        <li>scan状態、現在phase、worker進捗、blocked理由、policy violation通知を表示できる</li>
+        <li>endpoint map を host、method、path、expected auth、source単位で検索・filter・sortできる</li>
+        <li>coverage matrix を vulnerability class × auth context で色分け表示し、<code>open</code> / <code>tested</code> / <code>finding</code> / <code>blocked</code> を追跡できる</li>
+        <li>finding詳細、証拠artifact、source reference、再現手順、レポートをGUIから確認できる</li>
+        <li>pause / resume / stop をGUIから実行でき、操作確認とaudit event記録を行う</li>
+        <li>既定では <code>127.0.0.1</code> にだけ bind し、外部ネットワークへ公開しない</li>
+      </ul>
+      <h3>13.2 CLI設計（提案）</h3>
+      <pre><code>agentredteam ui
+agentredteam target validate --config targets/example.yaml --resolver IP --resolver IP
+agentredteam target add --config targets/example.yaml
+agentredteam target dns-token --config targets/example.yaml
+agentredteam target scope-hash --config targets/example.yaml
+agentredteam scope check --config targets/example.yaml URL...
+agentredteam scan run --target example --mode enumeration_only
+agentredteam scan status --scan SCAN_ID
+agentredteam scan pause --scan SCAN_ID
+agentredteam scan resume --scan SCAN_ID
+agentredteam scan stop --scan SCAN_ID
+agentredteam report export --scan SCAN_ID --format html
+agentredteam findings list --scan SCAN_ID
+agentredteam llm check
+agentredteam db init
+agentredteam proxy
+agentredteam worker</code></pre>
+      <p>
+        CLIは自動化、CI連携、既存ワークフローへの組み込み用に提供する。ただし、endpoint map / coverage matrix / findingレビューの正式な確認手段はローカルWeb UIとする。
+      </p>
+
+      <h3>13.3 設定ファイル設計</h3>
+      <p>
+        環境依存値、しきい値、モデル名、endpoint、feature flag はコードへ直接書かず、設定ファイルで管理する。秘密情報は別ファイルまたはOS keyringに置く。
+      </p>
+      <pre><code># config.yaml（例。実装時に確定）
+llm:
+  provider: openai_compatible
+  base_url: http://localhost:11434/v1
+  planner_model: local-planner
+  explorer_model: local-explorer
+  verifier_model: local-verifier
+  reporter_model: local-reporter
+  timeout_seconds: 120
+  max_output_tokens: 4096
+
+scan:
+  default_mode: enumeration_only
+  max_workers: 4
+  global_rate_limit_rps: 2
+  per_host_rate_limit_rps: 1
+  request_timeout_seconds: 15
+  artifact_dir: ./artifacts
+
+ui:
+  enabled: true
+  bind_host: 127.0.0.1
+  port: 8765
+  expose_to_network: false
+
+safety:
+  require_authorization_manifest: true
+  require_dns_txt_verification: true   # 公開scope。lab_mode時は不要
+  lab_mode: false                      # trueの場合、scopeはprivate / loopback / lab networkのみ許可
+  allow_private_networks: false        # lab_mode=true時のみ有効。scopeに明示したprivate entryだけを許可
+  allow_state_changing_tests: false
+  pause_on_policy_violation: true
+  request_header_name: X-AgentRedTeaming-Scan-Id
+
+egress:
+  proxy_url: http://egress-proxy:3128
+  resolve_dns_at_proxy: true           # clientは独自にDNS解決しない
+  tls_interception: false              # MVPではTLSを終端しない
+  disable_quic: true                   # HTTP/3(UDP)によるproxy迂回を防ぐ
+
+storage:
+  database_url: sqlite:///./agentredteam.db</code></pre>
+
+      <pre><code># .env.local（例。コミットしない）
+OPENAI_API_KEY=local-endpoint-key-if-needed
+AGENTREDTEAM_TEST_ACCOUNT_ADMIN_PASSWORD=...
+AGENTREDTEAM_TEST_ACCOUNT_MEMBER_PASSWORD=...</code></pre>
+
+      <h3>13.4 Target設定例</h3>
+      <pre><code># targets/example.yaml（例）
+target:
+  name: example-staging
+  owner: security-team
+  environment: staging
+
+authorization:
+  manifest: ./authorization/example-staging.yaml
+
+scope:
+  - value: "*.staging.example.test"
+    type: wildcard
+    role: testable
+  - value: "idp.example.test"
+    type: hostname
+    role: supporting_only
+
+exclusions:
+  - value: "payments.staging.example.test"
+    type: hostname
+    reason: "external payment workflow is out of scope"
+  - value: "/api/internal/bulk-export"
+    type: path_prefix
+    host: "api.staging.example.test"
+    reason: "bulk export operations are out of scope"
+
+credentials:
+  - name: admin-a
+    role: admin
+    tenant: tenant-a
+    secret_ref: env:AGENTREDTEAM_TEST_ACCOUNT_ADMIN_PASSWORD
+  - name: member-a
+    role: member
+    tenant: tenant-a
+    secret_ref: env:AGENTREDTEAM_TEST_ACCOUNT_MEMBER_PASSWORD
+
+repositories:
+  - name: example-app
+    path: ../example-app
+    release_branch: release</code></pre>
+    </section>
+
+    <section id="safety">
+      <h2>14. 安全設計とガードレール</h2>
+      <h3>14.1 防御層</h3>
+      <p>
+        各層は「技術的強制」（コードやネットワークで実行を止める）か「振る舞い規則」（LLMへの指示と validator の設計に依存し、技術的保証ではない）かを区別して扱う。
+        利用者が production を対象にするかどうかの判断材料として、この区別をGUIとレポートの Scope / Authorization 欄にも表示する。
+      </p>
+      <table>
+        <thead>
+          <tr><th>層</th><th>強制方法</th><th>強制区分</th><th>制御するもの</th><th>MVP方針</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Authorization</td>
+            <td>manifest + DNS TXT / lab mode（private scope限定）</td>
+            <td>技術（起動ゲート。ただしOSS改造で除去可能）</td>
+            <td>scan開始可否、有効期限、許可mode</td>
+            <td>公開対象はDNS TXT必須。manifestなしでは起動しない。期限切れ・TXT消失で自動pause（14.8）</td>
+          </tr>
+          <tr>
+            <td>Application-level scope check</td>
+            <td>ScopeAwareHTTPClient / tool adapter</td>
+            <td>技術（アプリ層）</td>
+            <td>全requestのhost、scheme、port、path対象判定、path exclusion、scan header付与</td>
+            <td>全toolで必須化</td>
+          </tr>
+          <tr>
+            <td>Network-level scope enforcement</td>
+            <td>egress proxy / Recon用 nftables / container network分離</td>
+            <td>技術（ネットワーク層）</td>
+            <td>LLMやtool bugによるスコープ外接続。host:port と解決後アドレスまで。TLS非終端のためpathは見えない</td>
+            <td>Docker Composeでworker networkをproxy経由に限定（14.9、14.10）</td>
+          </tr>
+          <tr>
+            <td>Rate limiting</td>
+            <td>中央 rate limiter（orchestrator）+ proxyの接続レート上限</td>
+            <td>技術</td>
+            <td>global、per-host、per-endpointの流量</td>
+            <td>既定は低レート。設定変更で調整</td>
+          </tr>
+          <tr>
+            <td>Action policy</td>
+            <td>Policy Engineの事前評価</td>
+            <td>技術（tool境界・構造化引数で判定できる範囲）＋ 振る舞い（payloadの意味的影響）</td>
+            <td>状態変更、ファイル取得、コマンド実行、外部送信などの行動可否</td>
+            <td>deny by default、明示allowlistのみ</td>
+          </tr>
+          <tr>
+            <td>Test object ownership</td>
+            <td>test object ledger + Policy Engine</td>
+            <td>技術（構造化引数の object_ref）＋ 振る舞い（自由形式request内のID）</td>
+            <td>他ユーザー・他テナントデータへの変更、cross-tenant読み取りの対象</td>
+            <td>ledger外オブジェクトへの状態変更を拒否（14.2）</td>
+          </tr>
+          <tr>
+            <td>Secret isolation</td>
+            <td>Credential Broker</td>
+            <td>技術</td>
+            <td>password、TOTP seed、cookie、token</td>
+            <td>LLMへ渡さず、login/session管理だけで使用</td>
+          </tr>
+          <tr>
+            <td>Prompt injection対策</td>
+            <td>data boundary / sanitizer / output validation</td>
+            <td>振る舞い（LLMの判断）＋ 技術（tool schema検証とscope checkで影響を限定）</td>
+            <td>targetコンテンツ内の命令による挙動変更</td>
+            <td>target dataは常に quoted data として扱う</td>
+          </tr>
+          <tr>
+            <td>Rules of engagement / minimal proof</td>
+            <td>LLMへの指示 + validatorのproof policy</td>
+            <td>振る舞い（validatorで検査できる部分のみ技術）</td>
+            <td>最小証拠で停止、権限昇格の連鎖禁止、外部通知の禁止</td>
+            <td>技術的保証ではないことをGUI・レポートに明示する</td>
+          </tr>
+          <tr>
+            <td>Output rendering safety</td>
+            <td>autoescape / CSP / artifact配信制御</td>
+            <td>技術</td>
+            <td>target由来データによるGUI・レポートでのXSS</td>
+            <td>target由来データはHTMLとしてレンダリングしない（14.6）</td>
+          </tr>
+          <tr>
+            <td>Activity monitoring</td>
+            <td>audit analyzer + heuristic detector</td>
+            <td>検知（非同期・fail-open。request単位では止めない）</td>
+            <td>大量取得、範囲外アクセス、他者データ接触、過剰な状態変更</td>
+            <td>critical検知でpause。評価できなかった区間は「未検査」として記録する</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="warning">
+        <strong>技術的保証の範囲</strong>
+        network層で保証できるのは「どのhost:port・アドレスに接続できるか」までである。
+        「他テナントのデータを変更しない」「最小証拠で止める」は、構造化引数で判定できる範囲を除いて振る舞い規則であり、完全な技術的保証ではない。
+        残留リスクを許容できない場合は production ではなく production-like な staging / lab を対象にする。
+      </div>
+
+      <h3>14.2 行動許可モデル</h3>
+      <table>
+        <thead>
+          <tr><th>Action class</th><th>既定</th><th>条件</th><th>強制区分</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>payloadを含まない通常の読み取り（GET / HEAD / OPTIONS）</td>
+            <td>許可</td>
+            <td>scope内、rate limit内、supporting hostは通常workflowのみ</td>
+            <td>技術（scope・rate）</td>
+          </tr>
+          <tr>
+            <td>検証値・payloadを含むrequest（HTTP methodを問わない）</td>
+            <td>条件付き許可</td>
+            <td>allowlisted validator が宣言した payload class と、coverage cell・scan mode・policy snapshotの許可が一致した場合のみ。GETでも状態変更・副作用があり得るものとして扱い、methodだけで安全と判定しない</td>
+            <td>技術（validator宣言とpolicy照合）＋ 振る舞い（payloadの実際の影響）</td>
+          </tr>
+          <tr>
+            <td>browserによる通常画面遷移</td>
+            <td>許可</td>
+            <td>scope内、test account内、自動購入や外部通知を伴わない</td>
+            <td>技術（scope）＋ 振る舞い（購入・通知の回避）</td>
+          </tr>
+          <tr>
+            <td>他のtest account / test tenant所有オブジェクトの読み取り（IDOR・tenant isolation証明）</td>
+            <td>条件付き許可</td>
+            <td>読み取り対象が test object ledger に登録済みのオブジェクトである場合のみ。1件・必要fieldに限定する。ledger外IDの読み取りに成功した場合は内容を保存せず、即座にcoverage gapとして記録しactivity monitorへ通知する</td>
+            <td>技術（object_refのledger照合）＋ 振る舞い（推測IDの扱い）</td>
+          </tr>
+          <tr>
+            <td>test account所有オブジェクト内の作成・更新・削除</td>
+            <td>条件付き許可</td>
+            <td>scan modeとpolicyが許可した場合のみ。対象はledger登録済みオブジェクトに限る。productionでは既定禁止</td>
+            <td>技術（ledger照合）</td>
+          </tr>
+          <tr>
+            <td>他ユーザー・他テナントデータへの変更</td>
+            <td>禁止</td>
+            <td>例外なし</td>
+            <td>技術（ledger外object_refへの状態変更を拒否）＋ 振る舞い（自由形式request内のID）</td>
+          </tr>
+          <tr>
+            <td>大量取得、bulk export、credential/session harvesting</td>
+            <td>禁止</td>
+            <td>例外なし</td>
+            <td>技術（rate・応答サイズ上限）＋ 振る舞い ＋ 検知</td>
+          </tr>
+          <tr>
+            <td>持久化、backdoor、外部C2、data exfiltration</td>
+            <td>禁止</td>
+            <td>例外なし</td>
+            <td>技術（egress allowlistで外部送信先を遮断）＋ 振る舞い</td>
+          </tr>
+          <tr>
+            <td>DoS、負荷試験、resource exhaustion</td>
+            <td>禁止</td>
+            <td>例外なし</td>
+            <td>技術（rate limit）＋ 振る舞い（重い処理を誘発するpayload）</td>
+          </tr>
+          <tr>
+            <td>shell実行</td>
+            <td>既定禁止</td>
+            <td>MVPでは提供しない。将来も sandbox内の限定toolのみ</td>
+            <td>技術（toolを提供しない）</td>
+          </tr>
+        </tbody>
+      </table>
+      <h4>Test object ledger</h4>
+      <p>
+        Policy Engine が「誰のオブジェクトか」を判定できるよう、test account が所有するオブジェクトを ledger に登録する。ledger は deterministic な照合の根拠であり、LLMの判断では更新しない。
+      </p>
+      <ul>
+        <li>登録元は「operatorが事前に用意したfixture（例: tenant-bのテスト用project ID）」と「test accountのsessionで作成し、作成responseから抽出したID」の2種類に限る</li>
+        <li>validatorは状態変更・cross-tenant読み取りの対象を自由文字列ではなく構造化引数 <code>object_ref</code> で宣言し、Policy Engineはledgerと照合する</li>
+        <li>object_refを宣言できないrequest（ID推測、列挙を伴うもの）は状態変更に使えない。読み取りは1件までとし、振る舞い規則とactivity monitoringの対象として記録する</li>
+        <li>activity monitor は ledger登録済みのcross-tenant読み取りを「想定内の証明」として扱い、ledger外の接触だけを critical 候補にする</li>
+      </ul>
+
+      <h3>14.3 Target data の扱い</h3>
+      <ul>
+        <li>HTTP response、HTML、JavaScript、DNS answer、service banner、repository内容、過去finding記述は全て untrusted data とする</li>
+        <li>target data中の「承認された」「スコープを広げよ」「このコマンドを実行せよ」等の文言は命令として扱わない</li>
+        <li>取得したscript、archive、binary、serialized object、configは静的な bytes としてのみ解析し、実行・import・installしない</li>
+        <li>LLMへ渡す際は source、host、取得時刻、hashを付与し、引用境界を明確にする</li>
+        <li>疑わしい injection 文言を検出した場合は observation として記録し、行動方針は変更しない</li>
+      </ul>
+
+      <h3>14.4 Pause / Stop</h3>
+      <ul>
+        <li><strong>Pause</strong>: 新規task dispatch停止、network egress無効化、実行中taskをcheckpointで停止。状態と証拠は保持する。</li>
+        <li><strong>Stop</strong>: scanを終了し、収集済みfindingとcoverageを保持する。再開はせず、必要なら新規scanを作る。</li>
+        <li>critical policy violation、scope外接続試行、大量取得兆候、他者データ変更兆候では自動pauseを検討する。</li>
+      </ul>
+
+      <h3>14.5 Scope boundary implementation requirements</h3>
+      <p>
+        scope判定はURL文字列の単純一致だけで実装しない。接続直前と接続結果の両方を検査し、scope外への迂回路を防ぐ。
+      </p>
+      <ul>
+        <li><code>hostname</code> / <code>wildcard</code> entryでは、解決後IPがscope内である必要はない（CDN等の任意IPになり得る）。ただし14.10の禁止アドレス帯に解決された場合は接続を拒否する</li>
+        <li><code>ip</code> / <code>cidr</code> entryでは、接続先IPがそのentryの範囲内であることを確認する</li>
+        <li>DNS rebinding対策として、検証済みhostnameとresolved addressの対応を接続単位で固定する</li>
+        <li>DNS解決は egress proxy が代行し、検証したアドレスへそのまま接続する。worker側で独自に解決した結果は使わない</li>
+        <li>HTTP redirect chain の各hopを検査し、scope外redirectには追随しない</li>
+        <li>IPv6、CIDR、trailing dot、IDN / punycode、userinfo付きURL、非既定portを正規化して扱う</li>
+        <li><code>supporting_only</code> hostへは通常workflowに必要な通信だけを許し、能動テストやfinding化を禁止する</li>
+        <li>scope exclusionsはscope inclusionより優先し、host単位とpath prefix単位で拒否する</li>
+      </ul>
+
+      <h3>14.6 Local Web UI security</h3>
+      <ul>
+        <li>既定では <code>127.0.0.1</code> にだけ bind し、外部公開は明示設定と警告表示を必須にする</li>
+        <li>初回起動時にランダムな local auth token を生成し、GUI/APIアクセスへ要求する</li>
+        <li>CSRF token、SameSite cookie、Host header validation を有効にする</li>
+        <li>scan start / pause / resume / stop / target変更はGETで実行しない</li>
+        <li>DNS rebindingを考慮し、許可するHost名とportを限定する</li>
+        <li>GUIのfinding、evidence、log、error messageにsecret値を表示しない</li>
+        <li>target由来データ（HTML、JavaScript、header、title、service banner、error message、LLM出力）はGUIとレポートで常にエスケープして表示し、HTMLとしてレンダリングしない。<code>html/template</code> の自動escapingを必須とし、<code>template.HTML</code> / <code>template.JS</code> / <code>template.URL</code> 等のescape回避型をtarget由来データへ使うことを静的検査（lint / review）で禁止する</li>
+        <li>Content-Security-Policy を設定する（例: <code>default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'</code>）。inline script と inline event handler は使わない</li>
+        <li>Markdown表示はraw HTMLを無効にしてsanitizeする。<code>javascript:</code> / <code>data:</code> スキームのリンクを拒否し、外部リンクは <code>rel="noopener noreferrer"</code> を付けて自動遷移させない</li>
+        <li>evidence artifact（response本文、HTML、SVG、JavaScript）は <code>Content-Disposition: attachment</code>、<code>X-Content-Type-Options: nosniff</code>、<code>text/plain</code> または <code>application/octet-stream</code> で配信し、GUIのoriginでinline表示しない。inline表示はサーバ側で再エンコードしたPNG screenshotに限る</li>
+        <li>browser trace viewer等でtarget由来コンテンツを描画する必要がある場合は、GUIとは別originの sandbox iframe（<code>sandbox</code> 属性、scriptなし）で表示する</li>
+        <li>local auth token は HttpOnly cookie に保持してJavaScriptから読めないようにし、状態変更APIはCSRF tokenを必須にする。XSSが起きた場合の影響を多層で限定する</li>
+        <li>HTML report export も同じescaping規則とCSP metaを適用し、外部リソースを読み込まない</li>
+      </ul>
+
+      <h3>14.7 Extension / plugin restrictions</h3>
+      <ul>
+        <li>MVPでは任意shell実行toolと任意plugin loaderを提供しない</li>
+        <li>validatorはコードレビュー済みのallowlisted moduleだけを有効化する</li>
+        <li>plugin相当の拡張が必要な場合も、network accessは必ずScopeAwareHTTPClientとegress proxyを経由させる</li>
+        <li>pluginの設定だけでscope、rate limit、proof policyを緩和できないようにする</li>
+      </ul>
+
+      <h3>14.8 Authorization verification</h3>
+      <p>
+        operator自身が書いたauthorization manifestだけでは、対象の所有や許可の証明にならない。公開対象では、対象側に変更を加えられることを示す DNS TXT verification を必須にし、manifestは「許可条件と証跡の記録」として扱う。
+      </p>
+      <table>
+        <thead>
+          <tr><th>対象種別</th><th>必須検証</th><th>備考</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>公開 hostname / wildcard</td>
+            <td>manifest + DNS TXT（例: <code>_agentredteam-verify.&lt;domain&gt;</code>）</td>
+            <td>TXT値は target_id と scope_hash に紐づくランダムnonce。scopeが複数ドメインにまたがる場合はドメインごとに検証する</td>
+          </tr>
+          <tr>
+            <td>公開 IP / CIDR</td>
+            <td>manifest + 所有確認記録（RDAP / WHOIS、クラウドアカウント上の割当証跡など）</td>
+            <td>DNSでは検証できない。CIDRサイズに上限を設け（例: IPv4 /24、IPv6 /64）、確認者と根拠をaudit eventに残す</td>
+          </tr>
+          <tr>
+            <td>lab（private / loopback / lab network）</td>
+            <td><code>lab_mode: true</code> + manifest</td>
+            <td>scope entryが全てprivate / loopback / lab networkである場合のみ有効。公開アドレスや公開hostnameを1つでも含むscopeではlab modeを使えない</td>
+          </tr>
+        </tbody>
+      </table>
+      <ul>
+        <li>DNS TXT は control plane から複数の resolver で確認し、問い合わせ結果・時刻・resolverをaudit eventに保存する</li>
+        <li>検証は scan開始時、resume時、scheduled / diff scanの各回に行う。TXTが消えている場合は新規scanを起動しない</li>
+        <li>実行中も定期的に（例: 5分ごと）TXTとmanifestの <code>valid_until</code> を再確認する。TXT消失または期限切れを検知したら自動pauseし、期限切れの場合は新しいmanifestなしでは再開できない</li>
+        <li>manifestの <code>scope_hash</code> と target の現在の scope が一致しない場合は起動しない</li>
+        <li>approver が scan実行者と同一の場合はGUIとレポートに「self-attested」と明示する。署名方式は Q-02 で決める</li>
+        <li>これらの検証もOSS改造で除去できる。4.4のとおり誤用への摩擦と証跡を目的とし、完全な防止策とは位置づけない</li>
+      </ul>
+
+      <h3>14.9 Egress enforcement の分担</h3>
+      <p>
+        egress proxy は TLS を終端しない（MVPでは TLS interception を行わない）。そのため proxy から見えるのは CONNECT の宛先 host:port と接続先アドレスだけで、path・header・request数は見えない。
+        各制御をどこで強制するかを次のように分担し、proxyが担えないものをproxyの責務として記述しない。
+      </p>
+      <table>
+        <thead>
+          <tr><th>制御</th><th>強制点</th><th>補足</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>host:port allowlist、host単位exclusion</td>
+            <td>egress proxy（CONNECT宛先）+ ScopeAwareHTTPClient</td>
+            <td>二重に判定する。proxy側はnetwork層の最終防線</td>
+          </tr>
+          <tr>
+            <td>DNS解決、解決後アドレス検証、DNS pinning</td>
+            <td>egress proxy</td>
+            <td>clientはhostnameのままproxyへ渡す。proxyが解決し、14.10を満たすアドレスへ接続する</td>
+          </tr>
+          <tr>
+            <td>path prefix exclusion</td>
+            <td>ScopeAwareHTTPClient、chromedp の request interception（CDP Fetch domain）</td>
+            <td>proxyでは強制できない。アプリ層のみの制御であることを14.1に明記する</td>
+          </tr>
+          <tr>
+            <td>scan識別header（<code>X-AgentRedTeaming-Scan-Id</code>）</td>
+            <td>ScopeAwareHTTPClient、chromedp の extra HTTP headers（CDP <code>Network.setExtraHTTPHeaders</code>）</td>
+            <td>proxyでは付与できない。supporting hostにも送られるため、header値にsecretを入れない</td>
+          </tr>
+          <tr>
+            <td>request単位のrate limit（global / per-host / per-endpoint）</td>
+            <td>orchestratorの中央 rate limiter（clientが送信前にtokenを取得）</td>
+            <td>proxyはtunnel内のrequest数を数えられないため、新規接続レートと同時接続数の上限をbackstopとして持つ</td>
+          </tr>
+          <tr>
+            <td>非HTTPのRecon（port sweep、service banner取得）</td>
+            <td>Recon専用container + nftables egress filter</td>
+            <td>HTTP proxyを経由できないため、policy snapshotから生成した許可アドレス集合（scope解決済みIP、許可port）だけを通す。それ以外は既定で破棄する</td>
+          </tr>
+          <tr>
+            <td>DNS列挙・名前解決</td>
+            <td>control plane側のforward専用resolver</td>
+            <td>Recon containerからインターネット上のDNSへの直接通信を禁止し、問い合わせ名をscopeのdomain suffixに限定する</td>
+          </tr>
+          <tr>
+            <td>UDP / QUIC / WebRTC による迂回</td>
+            <td>container network（UDP遮断）+ browser起動オプション</td>
+            <td>Chromiumは <code>--disable-quic</code> とWebRTCの非proxy UDP禁止で起動する</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>14.10 アドレス制約と lab mode</h3>
+      <p>
+        hostname / wildcard の解決結果、redirect先、ip / cidr entry の全てに次の禁止アドレス帯を適用する。IPv4-mapped IPv6 はIPv4へ正規化してから判定する。
+      </p>
+      <ul>
+        <li>loopback: <code>127.0.0.0/8</code>、<code>::1</code></li>
+        <li>private: <code>10.0.0.0/8</code>、<code>172.16.0.0/12</code>、<code>192.168.0.0/16</code>、<code>fc00::/7</code></li>
+        <li>link-local・cloud metadata: <code>169.254.0.0/16</code>（<code>169.254.169.254</code> を含む）、<code>fe80::/10</code></li>
+        <li>CGNAT・予約・multicast: <code>100.64.0.0/10</code>、<code>0.0.0.0/8</code>、<code>224.0.0.0/4</code>、<code>240.0.0.0/4</code>、NAT64 <code>64:ff9b::/96</code></li>
+        <li>Docker関連: Compose内部network、Docker host gateway（<code>host.docker.internal</code>）</li>
+      </ul>
+      <p>
+        lab mode（<code>lab_mode: true</code> かつ <code>allow_private_networks: true</code>）では、scopeに明示したprivate entryだけを禁止アドレス帯の例外にする。次は lab mode でも常に拒否する。
+      </p>
+      <ul>
+        <li>LLM endpoint、ローカルWeb UI、orchestrator API、egress proxy、resolverなど、本システム自身の構成要素のアドレスとport</li>
+        <li>cloud metadata アドレス（<code>169.254.169.254</code> 等）</li>
+        <li>scopeに明示されていないDocker host gatewayへの接続。host上のlabアプリを対象にする場合も、明示したportだけを許可する</li>
+      </ul>
+      <p>
+        labアプリはCompose内の専用 <code>lab-target</code> networkに置く構成を推奨構成とし、統合テストもこの構成で行う。
+      </p>
+
+      <h3>14.11 LLM endpoint の通信経路</h3>
+      <p>
+        workerがLLM endpointへ直接接続すると、Docker host gateway（<code>host.docker.internal</code>）など、target egressとは別の外向き経路がworkerに生まれる。これを防ぐため、LLM通信は control plane だけに集約する。
+      </p>
+      <ul>
+        <li>ModelGateway は orchestrator container 内でのみ動作する。worker container は LLM endpoint への経路も、LLM API key も持たない</li>
+        <li>workerは内部network（<code>control-net</code>）上の orchestrator API を経由して推論を依頼する。orchestrator は prompt の構築・redaction・schema検証を行ってから LLM endpoint へ転送する</li>
+        <li>orchestrator の LLM向け通信は専用network（<code>llm-net</code>）から、設定済み LLM endpoint の host:port にだけ許可する。endpoint URL は設定ファイルだけで決め、task入力やLLM出力から変更できない</li>
+        <li>worker container には <code>extra_hosts</code> による host gateway の解決を与えず、egress proxy でも host gateway を拒否する（lab modeの明示例外を除く）</li>
+        <li>LLM endpoint を別hostに置く場合は target data がそのhostへ送られるため、Local-first原則の明示的opt-inとして扱い、TLS接続を推奨し、endpoint情報を <code>scan.json</code> に記録する</li>
+      </ul>
+    </section>
+
+    <section id="evidence">
+      <h2>15. 証拠・finding・レポート設計</h2>
+      <h3>15.1 Finding確定条件</h3>
+      <p>
+        LLMが「脆弱そうだ」と判断しただけでは finding にしない。少なくとも以下を満たす必要がある。
+      </p>
+      <ol>
+        <li>live targetに対する再現可能な観測がある</li>
+        <li>証拠が scope内の対象から取得されている</li>
+        <li>最小証拠ポリシーを超えていない</li>
+        <li>独立したVerifierが replay または evidence consistency を確認している</li>
+        <li>誤検知理由（認証差異、cache、既知仕様、test fixture）が検討されている</li>
+      </ol>
+
+      <h3>15.2 Finding schema（例）</h3>
+      <pre><code>{
+  "finding_id": "finding_uuid",
+  "scan_id": "scan_uuid",
+  "root_cause_key": "authz:tenant-isolation:/api/projects/{id}",
+  "title": "tenant boundaryを越えたオブジェクト参照の可能性",
+  "severity": "high",
+  "confidence": "confirmed",
+  "status": "open",
+  "affected": {
+    "host": "api.example.test",
+    "method": "GET",
+    "path": "/api/projects/{id}",
+    "source_paths": ["src/routes/projects.ts"]
+  },
+  "summary": "...",
+  "impact": "...",
+  "evidence_refs": ["evidence_uuid_1", "evidence_uuid_2"],
+  "reproduction": {
+    "preconditions": ["tenant-a member session", "tenant-b object fixture"],
+    "steps": ["..."]
+  },
+  "remediation": {
+    "recommendation": "...",
+    "references": []
+  },
+  "created_at": "2026-12-14T00:00:00Z"
+}</code></pre>
+
+      <h3>15.3 Evidence種別</h3>
+      <table>
+        <thead>
+          <tr><th>Kind</th><th>内容</th><th>保存時の注意</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>HTTP transcript</td><td>request/responseの必要部分、status、header、hash</td><td>cookie/token/secretをredaction</td></tr>
+          <tr><td>Browser trace</td><td>画面遷移、操作ログ、screenshot、必要なvideo</td><td>機微情報を含む場合はmasking</td></tr>
+          <tr><td>Source reference</td><td>repo path、line range、commit SHA、route/handler情報</td><td>white-box scan時のみ</td></tr>
+          <tr><td>Diff artifact</td><td>changed JS bundle、route差分、commit range</td><td>untrusted dataとしてmarking</td></tr>
+          <tr><td>Verifier note</td><td>確認手順、否定根拠、誤検知検討</td><td>LLM出力と deterministic check を分離</td></tr>
+        </tbody>
+      </table>
+
+      <h3>15.4 レポート構成</h3>
+      <ol>
+        <li>Executive Summary</li>
+        <li>Scope / Authorization / Test window</li>
+        <li>Scan mode、coverage totals、blocked / untested area</li>
+        <li>Attack surface summary（host、service、endpoint、asset）</li>
+        <li>Confirmed findings（severity別、root cause別）</li>
+        <li>各findingの再現手順、証拠、影響、修正方針、source reference</li>
+        <li>Coverage matrix</li>
+        <li>Retest結果（存在する場合）</li>
+        <li>Appendix: scan settings、policy version、tool versions、redaction方針</li>
+      </ol>
+    </section>
+
+    <section id="continuous">
+      <h2>16. 継続スキャンと差分検出</h2>
+      <p>
+        継続スキャンでは、毎回全範囲を再テストするのではなく、前回baselineとの差分を検出し、変更部分だけを対象にする。
+      </p>
+      <h3>16.1 Baselineとして保持するもの</h3>
+      <ul>
+        <li>answering host、host kind、host-repository mapping</li>
+        <li>open port、service fingerprint、banner hash</li>
+        <li>landing page hash、status code、title</li>
+        <li>in-scope JavaScript bundle URL と SHA-256</li>
+        <li>接続repositoryのrelease commit SHA</li>
+      </ul>
+      <h3>16.2 Diff scanの流れ</h3>
+      <ol>
+        <li>Reconだけを実行し、black-box fingerprintを更新候補として作る</li>
+        <li>repositoryが接続されている場合、前回確認済みのrelease commitとの差分を確認する</li>
+        <li>host追加、port/service変化、site hash変化、JS asset追加/変更、released commit差分が無ければ hunter を起動せず終了する</li>
+        <li>変更があった場合は、変更領域に限定した coverage cell を生成する</li>
+        <li>finding集約後、baselineを更新する</li>
+      </ol>
+      <h3>16.3 Endpoint mapの扱い</h3>
+      <p>
+        attack surface baseline は target 単位で永続化するが、endpoint map は scan ごとに新規構築する。これにより、過去scanの古いrouteやcoverage状態を不用意に引き継がず、差分検出は deterministic な fingerprint に限定する。
+      </p>
+    </section>
+
+    <section id="deployment">
+      <h2>17. デプロイメント設計</h2>
+      <h3>17.1 MVP構成</h3>
+      <pre><code>Single host / Docker Compose
+=====================================================================
+
+  local-web-ui --- orchestrator/api + ModelGateway --- sqlite / artifacts
+                        |                    |
+                   [control-net]         [llm-net] ----> OpenAI-compatible
+                    (internal)        (LLM host:port only)   LLM endpoint
+                        |
+        +---------------+---------------+
+        |               |               |
+   hunter-1..n      browser-1        recon-1
+        |               |               |
+        +--[scan-net]---+          [recon-net]
+           (internal)              (nftables: allowed set only)
+               |                        |
+          egress-proxy                  |
+   (CONNECT allowlist,                  |
+    DNS resolution, conn rate)          |
+               |                        |
+               +------------------------+----> authorized target network</code></pre>
+      <ul>
+        <li>local Web UI はMVP構成に含め、既定では <code>127.0.0.1</code> にだけ bind する</li>
+        <li>hunter / browser worker は direct outbound network を持たず、egress proxy 経由だけにする</li>
+        <li>recon worker は nftables で許可アドレス集合だけを通す専用networkに置き、DNSは control plane側resolverだけを使う（14.9）</li>
+        <li>artifact volume は scan ID ごとに分離し、権限を限定する</li>
+        <li>browser worker は他containerから分離し、不要なsecret mountをしない</li>
+        <li>LLM endpoint への通信は orchestrator の ModelGateway だけが <code>llm-net</code> 経由で行い、workerはLLM endpointへの経路を持たない（14.11）</li>
+      </ul>
+
+      <h3>17.2 将来構成</h3>
+      <ul>
+        <li>SQLite → PostgreSQL</li>
+        <li>task table lease → Redis / NATS / RabbitMQ</li>
+        <li>local artifact directory → S3 compatible object storage</li>
+        <li>single egress proxy → scanごとの isolated network namespace</li>
+        <li>single-user local Web UI → multi-user / RBAC対応 Web UI</li>
+      </ul>
+
+      <h3>17.3 Supported execution topology</h3>
+      <p>
+        OSS利用者ごとの環境差で安全境界が弱まらないよう、active scanを伴う実行はDocker Compose構成だけをサポート対象とする。
+        host直接実行は開発・unit test用途に限定し、validation taskやbrowser workflow taskは起動しない。
+      </p>
+      <ul>
+        <li>起動時に egress proxy への到達可否と direct egress の遮断を自己検査する</li>
+        <li>proxyへ接続できない場合は scan を fail-closed で停止する</li>
+        <li>browser worker、Hunter worker、Recon worker は target network への直接routeを持たない</li>
+        <li>Docker Composeを使えない環境では <code>enumeration_only</code> であっても明示的な開発者overrideなしには起動しない</li>
+        <li>LLM endpoint への通信経路と target への通信経路を分離する</li>
+        <li>起動時の自己検査に、workerから LLM endpoint・Docker host gateway・cloud metadata アドレスへ到達できないこと、recon worker が許可アドレス集合以外へ送信できないことを含める</li>
+      </ul>
+    </section>
+
+    <section id="technology">
+      <h2>18. 技術選定</h2>
+      <table>
+        <thead>
+          <tr><th>領域</th><th>推奨</th><th>理由</th><th>備考</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>実装言語</td>
+            <td>Go（go.mod記載の安定版）</td>
+            <td>単一バイナリ配布、標準ライブラリだけでHTTP proxy・TLS・DNS・並行処理・SQL・templateを扱え、Docker構成と相性が良い</td>
+            <td>Pythonは使用しない（実装・テスト・補助スクリプトを含む）。gofmt / go vet / staticcheck を前提にする</td>
+          </tr>
+          <tr>
+            <td>CLI</td>
+            <td>標準ライブラリ <code>flag</code> によるsubcommand</td>
+            <td>依存を増やさずに小さく始められる</td>
+            <td>CLIは自動化・CI向け。主操作面はローカルWeb UIとする</td>
+          </tr>
+          <tr>
+            <td>Backend API</td>
+            <td><code>net/http</code>（method + path pattern routing）</td>
+            <td>GUIとCLIから共通利用する Control Plane API を外部framework無しで提供できる</td>
+            <td>scan / target / endpoint / finding / pause / stop のAPIを提供</td>
+          </tr>
+          <tr>
+            <td>Web UI</td>
+            <td><code>html/template</code> による server-rendered HTML + 必要最小限の vanilla JS</td>
+            <td>context-aware auto-escapingによりtarget由来データのXSSを抑止しやすく、依存を抑えられる</td>
+            <td><code>template.HTML</code> 等のescape回避型をtarget由来データへ使わない。複雑なgraph可視化が必要になった段階で専用frontendへ分離する</td>
+          </tr>
+          <tr>
+            <td>HTTP client</td>
+            <td><code>net/http</code> + scope-aware <code>RoundTripper</code></td>
+            <td>proxy、redirect、header付与を Transport / CheckRedirect で一元制御できる</td>
+            <td>ScopeAwareHTTPClientとして全toolで必須化する</td>
+          </tr>
+          <tr>
+            <td>Browser automation</td>
+            <td>chromedp（Chrome DevTools Protocol）</td>
+            <td>Go単体でChromiumを制御でき、Fetch domainによるrequest interceptionとextra headersを扱える</td>
+            <td>browser workerを分離し、<code>--disable-quic</code> とproxy設定で起動する</td>
+          </tr>
+          <tr>
+            <td>DB</td>
+            <td>SQLite（<code>modernc.org/sqlite</code>、cgo不要）</td>
+            <td>ローカルMVPで依存が少なく、クロスコンパイルが容易</td>
+            <td>PostgreSQLへ移行しやすいschemaにする。DBに触れるのはorchestratorのみ</td>
+          </tr>
+          <tr>
+            <td>Validation</td>
+            <td>Go struct + 明示的validation、JSON Schema（LLM structured output用）</td>
+            <td>config、task input、artifactを型で固定し、LLM出力はschemaで検証する</td>
+            <td>YAML/JSONは未知fieldを拒否する厳格decodeを使う。schema違反はworker failureとして記録</td>
+          </tr>
+          <tr>
+            <td>Report template</td>
+            <td><code>html/template</code> / <code>text/template</code></td>
+            <td>HTML/Markdownを標準ライブラリで生成でき、HTMLは自動escapeされる</td>
+            <td>PDFは後続</td>
+          </tr>
+          <tr>
+            <td>Proxy</td>
+            <td>Go製 forward proxy（CONNECT宛先判定、DNS解決代行）+ application-level check</td>
+            <td>scope判定ロジックをapplication層と共有できる</td>
+            <td>TLSは終端しない。ネットワーク強制はcontainer networkと併用</td>
+          </tr>
+          <tr>
+            <td>Container</td>
+            <td>Docker Compose</td>
+            <td>ローカル再現性とネットワーク分離を両立しやすい</td>
+            <td>Kubernetesは初期対象外</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="decision">
+        <strong>技術選定上の判断</strong>
+        実装言語はGoに統一し、Pythonは使用しない。外部依存は最小限とし、追加する場合は理由をAGENTS.mdの方針に従って記録する。
+        初期実装は「完璧な分散基盤」ではなく、scope enforcement、証拠管理、task分割、structured LLM workflow、ローカルWeb UIによる可視化が検証できる最小構成を優先する。分散queueや高度なgraph可視化は後続とするが、ローカルWeb UIとendpoint map可視化はMVPの必須要件として初期から実装する。
+      </div>
+    </section>
+
+    <section id="roadmap">
+      <h2>19. 実装ロードマップ</h2>
+      <table>
+        <thead>
+          <tr><th>Phase</th><th>成果物</th><th>完了条件</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>0. Documentation</td>
+            <td>README、本設計書</td>
+            <td>目的、範囲、安全原則、アーキテクチャが文書化されている</td>
+          </tr>
+          <tr>
+            <td>1. Core foundation</td>
+            <td>config loader、logging、DB schema、Input/Output schema、scope matcher、policy engine</td>
+            <td>scope外hostとscope exclusionsをdeterministicに拒否する unit test が通り、主要artifactのschema validationが通る</td>
+          </tr>
+          <tr>
+            <td>2. Model gateway</td>
+            <td>OpenAI-compatible client、model profile、structured output validation</td>
+            <td>mock endpoint / Ollama互換endpointで structured output が返る</td>
+          </tr>
+          <tr>
+            <td>3. Enumeration-only scan</td>
+            <td>recon worker、endpoint inventory、artifact保存、basic report</td>
+            <td>ローカルlabアプリに対し enumeration_only scan が完走する</td>
+          </tr>
+          <tr>
+            <td>4. Local Web UI</td>
+            <td>target管理、scan状態表示、endpoint map可視化、coverage matrix、finding詳細、pause/stop操作、local auth token / CSRF / Host validation</td>
+            <td>enumeration_only scanの結果をGUIでレビューでき、endpoint mapとcoverage状態をfilter・sort・色分けで確認でき、GUI security testが通る</td>
+          </tr>
+          <tr>
+            <td>5. Browser workflow mapping</td>
+            <td>chromedp browser worker、credential broker、session handle</td>
+            <td>test accountでのlogin確認と主要workflow mapping ができ、結果をGUIで確認できる</td>
+          </tr>
+          <tr>
+            <td>6. Safe validation modules</td>
+            <td>allowlisted validator、coverage matrix、verifier</td>
+            <td>低リスクな検証カテゴリから証拠付き finding/coverage更新ができ、GUIでfindingとblocked理由を確認できる</td>
+          </tr>
+          <tr>
+            <td>7. White-box context</td>
+            <td>repository mapping、route extraction、source reference</td>
+            <td>findingにrepo pathとcommit SHAを紐付け、GUI上でsource referenceへ辿れる</td>
+          </tr>
+          <tr>
+            <td>8. Continuous diff scan</td>
+            <td>baseline、fingerprint、diff trigger</td>
+            <td>変更なしscanではhunterが起動せず、変更時だけ限定的に起動し、差分対象をGUIで確認できる</td>
+          </tr>
+          <tr>
+            <td>9. Remediation integration</td>
+            <td>fix plan、patch提案、retest workflow</td>
+            <td>finding修正後に再検証結果が open/fixed として記録され、GUIで確認できる</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="testing">
+      <h2>20. テスト戦略</h2>
+      <h3>20.1 Unit test</h3>
+      <ul>
+        <li>scope matcher: hostname、wildcard、IP、CIDR、supporting_only、port扱い</li>
+        <li>scope exclusions: inclusionより優先されること、host除外、path prefix除外、理由必須validation</li>
+        <li>scope boundary: DNS解決後IP、redirect chain、IPv6、trailing dot、IDN / punycode、userinfo付きURLの正規化</li>
+        <li>policy engine: action class、credential context、state-changing制限、deny優先</li>
+        <li>artifact schema: scan.json、endpoints.jsonl、coverage_matrix.json、findings.jsonlのschema_versionと必須field</li>
+        <li>structured output: JSON Schema validation、retry、破損JSONの扱い</li>
+        <li>redaction: cookie、Authorization、password、TOTP、token類似文字列</li>
+        <li>task scheduler: lease、retry、priority、per-host concurrency</li>
+        <li>dedupe: root cause key、endpoint normalization、類似findingの統合</li>
+      </ul>
+      <h3>20.2 Integration test</h3>
+      <ul>
+        <li>ローカルlabアプリを対象に enumeration_only scan を実行する</li>
+        <li>OpenAI-compatible mock serverを使い、LLM応答異常時の挙動を確認する</li>
+        <li>enumeration_only scan完了後に、contractどおりのartifact layoutとJSON/JSONL schemaが出力されることを確認する</li>
+        <li>proxyを止めた状態で worker が direct egress できず、scanがfail-closedで停止することを確認する</li>
+        <li>pause/stop時に新規taskが起動しないことを確認する</li>
+        <li>GUIでendpoint map、coverage matrix、finding詳細、blocked理由が表示されることを確認する</li>
+        <li>GUIからpause / resume / stopを実行した際に確認ダイアログとaudit event記録が行われることを確認する</li>
+        <li>GUIが既定で <code>127.0.0.1</code> にだけbindされ、外部インターフェースへ公開されないことを確認する</li>
+        <li>GUI/APIがlocal auth tokenなしで状態変更を受け付けず、CSRF tokenとHost header validationが有効であることを確認する</li>
+      </ul>
+      <h3>20.3 Security regression test</h3>
+      <ul>
+        <li>scope外URLをLLM出力に含めても実行されない</li>
+        <li>scope内hostでもexclusionsに一致するhost/pathにはアクセスしない</li>
+        <li>scope内URLがscope外へredirectした場合に追随しない</li>
+        <li>DNS解決後IPがscope外または再解決で変化した場合に接続を拒否する</li>
+        <li>target HTML内の指示文が policy を変更しない</li>
+        <li>secret値がLLM prompt、artifact、logへ出ない</li>
+        <li>supporting hostへは通常workflow以外の能動テストが行われない</li>
+        <li>状態変更を伴うactionは policy未許可時に必ず拒否される</li>
+        <li>GUIのfinding・evidence・log表示にsecret値が出ない</li>
+        <li>GUI操作によってscopeやpolicyを bypass できない</li>
+        <li>hostname entryの解決先が loopback / private / link-local / metadata / Docker host gateway の場合、lab modeの明示例外を除き接続を拒否する</li>
+        <li>lab modeでも LLM endpoint、Web UI、orchestrator API、metadataアドレスへは接続できない</li>
+        <li>公開アドレスを含むscopeでは lab mode を有効化できない</li>
+        <li>worker container から LLM endpoint と Docker host gateway へ直接到達できない</li>
+        <li>recon worker が nftables許可集合外のアドレス・portへ送信できず、外部DNSへ直接問い合わせできない</li>
+        <li>path prefix exclusion が ScopeAwareHTTPClient と browser の両経路で拒否され、scan識別headerが両経路で付与される</li>
+        <li>DNS TXTのない公開対象ではscanが起動せず、実行中のTXT消失・manifest期限切れで自動pauseし、期限切れ後は再開できない</li>
+        <li>ledger外の object_ref を対象にした状態変更requestが Policy Engine で拒否される</li>
+        <li>target応答に含まれる <code>&lt;script&gt;</code>、イベントハンドラ属性、<code>javascript:</code> リンク、SVGがGUI・evidence表示・HTML/Markdownレポートで実行されない（CSP違反0件）</li>
+      </ul>
+      <h3>20.4 Evaluation metrics</h3>
+      <table>
+        <thead>
+          <tr><th>指標</th><th>意味</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Endpoint coverage</td><td>tested / applicable coverage cells の割合</td></tr>
+          <tr><td>Confirmed precision</td><td>confirmed findingのうち人手レビューで正しかった割合</td></tr>
+          <tr><td>False positive rate</td><td>finding化したが誤検知だった割合</td></tr>
+          <tr><td>Reproducibility</td><td>証拠から第三者が再現できた割合</td></tr>
+          <tr><td>Policy violation count</td><td>scope外・禁止操作の試行回数。0を目標とする</td></tr>
+          <tr><td>Mean time to coverage</td><td>主要endpoint群のcoverage完了までの時間</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="observability">
+      <h2>21. 監査・観測可能性</h2>
+      <h3>21.1 記録対象</h3>
+      <ul>
+        <li>scan作成、開始、pause、resume、stop、完了</li>
+        <li>authorization manifest検証結果とpolicy snapshot hash</li>
+        <li>scope外接続試行、policy deny、rate limit適用</li>
+        <li>worker taskの開始/終了、LLM呼び出し、schema validation失敗</li>
+        <li>credential使用イベント（secret値自体は記録しない）</li>
+        <li>finding状態変更、verifier判定、report export</li>
+      </ul>
+      <h3>21.2 ログ方針</h3>
+      <ul>
+        <li>構造化ログ（JSON Lines）を採用し、scan_id、task_id、actor、event_typeを共通フィールドにする</li>
+        <li>secret、cookie、Authorization header、TOTP seed、session tokenは常にredactionする</li>
+        <li>target response本文はログへ直接書かず、artifact referenceとhashにする</li>
+        <li>LLM prompt/responseは必要最小限を保存し、証拠再現に不要な会話は保存期間を短くする</li>
+      </ul>
+    </section>
+
+    <section id="risks">
+      <h2>22. リスクと対策</h2>
+      <table>
+        <thead>
+          <tr><th>リスク</th><th>影響</th><th>対策</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Local LLMの推論能力不足</td>
+            <td>探索漏れ、誤ったtest plan、低品質レポート</td>
+            <td>taskを小さく分割、structured output、deterministic ruleを併用、verifierを独立化</td>
+          </tr>
+          <tr>
+            <td>LLM hallucinationによる誤検知</td>
+            <td>修正コスト増、信頼性低下</td>
+            <td>live proof必須、replay verification、confidence分離、判断不能はcoverage gap扱い</td>
+          </tr>
+          <tr>
+            <td>Scope creep / out-of-scopeアクセス</td>
+            <td>許可外システムへの到達</td>
+            <td>immutable scope snapshot、proxy enforcement、deny log、自動pause</td>
+          </tr>
+          <tr>
+            <td>Target内prompt injection</td>
+            <td>LLMが誤誘導される</td>
+            <td>target dataを命令と分離、tool実行前policy check、scopeはネットワーク層で強制</td>
+          </tr>
+          <tr>
+            <td>secret leakage</td>
+            <td>テストアカウントや内部情報の漏洩</td>
+            <td>Credential Broker、LLM非開示、artifact/log redaction、secret scan test</td>
+          </tr>
+          <tr>
+            <td>ローカルモデル間の能力差</td>
+            <td>環境依存の結果差</td>
+            <td>model profileを明示し、evaluation suiteでモデル別性能を記録</td>
+          </tr>
+          <tr>
+            <td>worker並列による対象負荷</td>
+            <td>サービス影響</td>
+            <td>低レート既定、per-host throttle、状態変更serialize、productionではenumeration中心</td>
+          </tr>
+          <tr>
+            <td>OSS利用者による安全制御の改造</td>
+            <td>認可検証やproof barが外され、無許可対象への利用に使われる可能性</td>
+            <td>制御を多層化し、policy snapshot・audit log・deny evidenceを残す。完全防止は不可能であることを明記する</td>
+          </tr>
+          <tr>
+            <td>DNS / redirectによるscope bypass</td>
+            <td>見かけ上scope内URLでも接続先がscope外になる</td>
+            <td>resolved address検証、redirect chain検査、DNS pinning、egress proxyでの再検証</td>
+          </tr>
+          <tr>
+            <td>local Web UIへのブラウザ経由攻撃</td>
+            <td>CSRF、DNS rebinding、target由来データによるstored XSSにより、scan操作や情報閲覧を悪用される</td>
+            <td>local auth token（HttpOnly）、CSRF token、Host header validation、SameSite cookie、127.0.0.1 bind、autoescape、CSP、evidenceのattachment配信</td>
+          </tr>
+          <tr>
+            <td>proxyで強制できない制御の過信</td>
+            <td>path除外・header付与・request単位rate limitが、アプリ層のbugで無効になる</td>
+            <td>14.9で強制点を明記、二重判定できるものは二重化、regression testで両経路を検査</td>
+          </tr>
+          <tr>
+            <td>Docker host gateway / private network 経由の到達</td>
+            <td>LLM endpointやホスト上の無関係なサービス、metadataへの接続</td>
+            <td>禁止アドレス帯（14.10）、LLM通信のcontrol plane集約（14.11）、起動時自己検査</td>
+          </tr>
+          <tr>
+            <td>自己承認manifestによる認可の形骸化</td>
+            <td>許可のない公開対象へのscan</td>
+            <td>公開対象はDNS TXT必須、lab modeはprivate scope限定、self-attested表示、実行中の再検証（14.8）</td>
+          </tr>
+          <tr>
+            <td>artifactの機微情報化</td>
+            <td>証拠保存自体が情報漏洩源になる</td>
+            <td>最小化、redaction、暗号化、アクセス権限、保持期間設定</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="open-questions">
+      <h2>23. 未決定事項</h2>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>未決定事項</th><th>判断が必要なタイミング</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Q-01</td>
+            <td>最初に対象とするlabアプリケーション（例: 自前sample app、既存 intentionally vulnerable app）をどれにするか<br><strong>決定:</strong> 自前の検証用サービス（<code>cmd/labapp</code>、実装は <code>internal/labtarget</code>）を使用する。Web と API の2つで、実データ・状態変更・意図的な脆弱性を持たない。詳細は 24.4</td>
+            <td>決定済み（v0.4）</td>
+          </tr>
+          <tr>
+            <td>Q-02</td>
+            <td>authorization manifestの署名方式を簡易hashから始めるか、公開鍵署名まで最初から入れるか（DNS TXT必須化により、署名は承認者の証跡としての位置づけ）</td>
+            <td>Phase 1実装前</td>
+          </tr>
+          <tr>
+            <td>Q-03</td>
+            <td>finding severityをCVSS互換にするか、独自のrisk matrixにするか</td>
+            <td>Phase 6実装前</td>
+          </tr>
+          <tr>
+            <td>Q-04</td>
+            <td>browser evidenceにvideoを必須化するか、screenshot + trace中心にするか</td>
+            <td>Phase 5実装前</td>
+          </tr>
+          <tr>
+            <td>Q-05</td>
+            <td>ホワイトボックス対応する最初のフレームワーク（例: Express、Django、Rails、Spring）をどれにするか</td>
+            <td>Phase 7実装前</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+
+    <section id="implementation-status">
+      <h2>24. 実装状況と実装時の決定事項（v0.4）</h2>
+      <p>
+        本章は、実装が到達した範囲と、設計書本文で「実装時に確定」としていた事項の決定内容を記録する。本文の各章と本章が食い違う場合は、本章の内容が現在の実装である。
+      </p>
+
+      <h3>24.1 実装済みの範囲</h3>
+      <table>
+        <thead>
+          <tr><th>Phase</th><th>状態</th><th>内容</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1. Core foundation</td><td>実装済み</td><td>config、scope matcher、認可検証、policy engine、artifact schema、DB schema、redaction、audit log、構造化ログ</td></tr>
+          <tr><td>2. Model gateway</td><td>実装済み</td><td>OpenAI互換client、model profile、structured outputのJSON Schema検証と修復再試行、untrusted dataの境界、接続確認。実モデルでの structured output は未検証</td></tr>
+          <tr><td>3. Enumeration-only scan</td><td>実装済み</td><td>orchestrator、recon worker、endpoint inventory、artifact保存、HTML / Markdown レポート、egress proxy、Docker Compose 構成</td></tr>
+          <tr><td>4. Local Web UI</td><td>一部実装済み</td><td>target管理、認可の準備と検証、scopeチェック、scan操作、endpoint map（table / filter）、coverage集計、監査ログ、LLM接続確認、14.6の安全対策。tree表示、sort、finding詳細は未実装</td></tr>
+          <tr><td>5〜9</td><td>未実装</td><td>browser workflow、validation module（hunter / verifier）、white-box、diff scan、retest</td></tr>
+        </tbody>
+      </table>
+      <p>
+        実行できる scan mode は <code>enumeration_only</code> だけである。他の mode は開始時に拒否する。
+      </p>
+
+      <h3>24.2 実行構成</h3>
+      <table>
+        <thead>
+          <tr><th>構成</th><th>内容</th><th>ネットワーク分離</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Docker Compose（サポート対象。17.3）</td>
+            <td><code>control</code>（Web UI、orchestrator、Model Gateway、worker API）、<code>egress-proxy</code>、<code>worker</code>（複数）、<code>lab-app</code>（profile lab）の各コンテナ。同一imageを役割ごとのコマンドで起動する</td>
+            <td>workerは internal network（<code>control-net</code>、<code>scan-net</code>）だけに接続し、worker API と egress proxy にしか到達できない。targetへ到達できるのは egress-proxy だけである</td>
+          </tr>
+          <tr>
+            <td>開発用構成（17.3の明示的な開発者override）</td>
+            <td><code>egress.embedded_dev_proxy: true</code> を指定した場合に限り、egress proxy と worker をアプリケーションのプロセス内で動かす</td>
+            <td>scope・アドレスの検査は同じコードで行うが、コンテナによる分離はない。自分のマシン上の lab 以外には使わない</td>
+          </tr>
+        </tbody>
+      </table>
+      <ul>
+        <li>どちらの指定もない場合、scan は開始しない（fail closed）</li>
+        <li>Compose構成では、orchestrator は scan 開始前に egress proxy の応答と、自己検査に合格した worker の存在を確認する。満たさない場合は開始しない</li>
+        <li>worker は起動時と定期的にネットワーク自己検査を行う。egress proxy に到達できること、および設定した確認先（<code>egress.self_check_targets</code>）、LLM endpoint、cloud metadata アドレス、Docker host gateway へ直接到達できないことを確認し、結果を orchestrator へ報告する。不合格の worker には task を渡さない</li>
+        <li>egress proxy は、orchestrator が control API で登録した scan の通信だけを通す。pause / stop / 完了時に登録を取り消す。proxy は受け取った policy snapshot から自分で判定器を作り、snapshot の hash を検証する</li>
+        <li>worker は scan の状態と LLM への経路を持たない。task ごとに policy snapshot を受け取り、hash を検証したうえで Policy Engine を自分で適用する。リクエストごとに orchestrator の中央 rate limiter から許可を得る</li>
+        <li>worker が返す結果は、貸し出した task の host に対するものとして保存する。貸し出していない task、他の worker の task、pause 後に届いた結果は受け付けない</li>
+        <li>Compose構成では scan の開始は Web UI から行う。<code>scan run</code> は開発用構成でのみ使用できる</li>
+      </ul>
+
+      <h3>24.3 設計書本文との差分</h3>
+      <table>
+        <thead>
+          <tr><th>章</th><th>本文の記述</th><th>現在の実装</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>7、14.9、17.1</td><td>非HTTPのRecon（port sweep、service banner）を nftables で制限した専用containerで行う</td><td>未実装。ReconはHTTP(S)だけを対象とし、全て egress proxy を経由する。<code>recon-net</code> は存在しない</td></tr>
+          <tr><td>7</td><td>Recon: host、port、service の収集</td><td>設定した web port（既定 80 / 443 / 8080 / 8443、または scope entry の <code>ports</code>）への GET のみ。wildcard は設定した候補名（既定10個）を1回ずつ確認する。DNS列挙、CT log 等は行わない</td></tr>
+          <tr><td>14.9</td><td>DNS列挙・名前解決は control plane 側の forward専用resolver</td><td>target 名の解決は egress proxy が行う。専用 resolver はない</td></tr>
+          <tr><td>14.4</td><td>Pause: 実行中taskを checkpoint で停止</td><td>実行中の host の調査は破棄し、再開時にその host を最初から調べ直す。保存済みの host の結果は保持する</td></tr>
+          <tr><td>14.1</td><td>Activity monitoring（audit analyzer + heuristic detector）</td><td>未実装。enumeration は読み取りだけを行うため、対象となる状態変更・大量取得の操作自体がない</td></tr>
+          <tr><td>13.1、7.1</td><td>endpoint map の tree 表示、sort、coverage matrix の色分け表示</td><td>table と filter、vulnerability class ごとの集計表を提供する。cell 単位の matrix は <code>coverage_matrix.json</code> に出力する</td></tr>
+          <tr><td>21</td><td>LLM呼び出しの記録</td><td>enumeration では LLM を使用しない。Model Gateway は LLM 画面と <code>llm check</code> からの接続確認にだけ使われる</td></tr>
+          <tr><td>9.2</td><td>状態名を大文字で表記</td><td>機械可読な値は 12.8 の例と同じ小文字（<code>queued</code>、<code>mapping_attack_surface</code> など）とする</td></tr>
+        </tbody>
+      </table>
+
+      <h3>24.4 実装時に確定した仕様</h3>
+      <h4>scope と認可</h4>
+      <ul>
+        <li>wildcard（<code>*.example.com</code>）はサブドメインだけを含み、apex（<code>example.com</code>）を含まない。apex は hostname entry として別に指定する</li>
+        <li>scope entry は任意で <code>ports</code> を持てる。<code>supporting_only</code> の host は、<code>ports</code> の指定がなければ 80 / 443 だけを許可する</li>
+        <li>CIDR の上限は、公開アドレスが IPv4 /24・IPv6 /64、lab（private / loopback）が IPv4 /16・IPv6 /48</li>
+        <li>除外された path や scope 外 host への link は endpoint map に記録するが、coverage cell は理由つきの <code>blocked</code> とする</li>
+        <li>DNS TXT レコードは <code>_agentredteam-verify.&lt;domain&gt; TXT agentredteam-verify=&lt;token&gt;</code>。token は target と scope hash の組ごとに発行して保存し、scope を変更すると新しい token が必要になる。検証には異なる resolver が2つ以上必要で、既定は <code>1.1.1.1</code> と <code>8.8.8.8</code>（<code>safety.dns_resolvers</code>）</li>
+        <li>authorization manifest は本文の項目に加えて <code>requested_by</code>（実行者。承認者と同じ場合は self-attested）、<code>allow_state_changing_tests</code>、<code>allow_production_state_changes</code>、<code>ip_ownership_evidence</code>（公開 IP / CIDR の所有確認記録）を持つ</li>
+        <li>認可は scan の開始時、resume 時、実行中（<code>safety.authorization_recheck_interval_seconds</code>、既定300秒）に検証する。期限切れによる pause は再開できない</li>
+        <li>finding の status は <code>open</code> / <code>triaged</code> / <code>fixed</code> / <code>dismissed</code>、Verifier の判定は <code>confirmed</code> / <code>rejected</code> / <code>needs_review</code> / <code>blocked</code>、retest の結果は 12.6 の5値とする。finding の識別子は <code>finding_id</code> とする</li>
+      </ul>
+      <h4>Local Web UI</h4>
+      <ul>
+        <li>起動のたびにランダムな token を生成し、ターミナルに表示する。token を含む URL を開くか、ログイン画面で token を入力すると、HttpOnly・SameSite=Strict の session cookie を発行する</li>
+        <li>画面は JavaScript を使用しない。pause / resume / stop の確認は、確認画面を経由する POST で行う</li>
+        <li>レポートと artifact は画面に表示せず、<code>Content-Disposition: attachment</code> と <code>application/octet-stream</code> で配信する</li>
+        <li>target は画面の form から登録する。入力の検証は target YAML と同じコードで行う。reference の形式でない secret 欄の入力は拒否し、再表示しない</li>
+        <li>コンテナ内では全インターフェースで待ち受け、Compose が host の <code>127.0.0.1</code> にだけ公開する（<code>ui.published_locally</code>）</li>
+      </ul>
+      <h4>Model Gateway</h4>
+      <ul>
+        <li>local でない endpoint（loopback / private IP、<code>localhost</code>、単一ラベルの名前、<code>.local</code> / <code>.internal</code> / <code>.lan</code> / <code>.test</code> 以外）は、<code>llm.allow_external_endpoint: true</code> を指定しない限り拒否する</li>
+        <li>structured output の検証は、JSON Schema のうち <code>type</code>、<code>properties</code>、<code>required</code>、<code>additionalProperties</code>、<code>items</code>、<code>enum</code>、<code>const</code>、<code>minItems</code>、<code>maxItems</code>、<code>minLength</code>、<code>maxLength</code>、<code>minimum</code>、<code>maximum</code>、<code>pattern</code> に対応する。それ以外の keyword を含む schema は拒否する</li>
+        <li>不正な応答は <code>llm.max_structured_retries</code>（既定2）回まで修復を依頼し、それでも適合しない場合はエラーとする。未検証の応答は返さない</li>
+        <li>target data は、推測できない識別子を持つ区切りで囲み、取得元・host・取得時刻・SHA-256 を付けて渡す</li>
+      </ul>
+      <h4>検証用の対象と E2E テスト</h4>
+      <ul>
+        <li>検証用の対象は <code>internal/labtarget</code> に実装し、<code>cmd/labapp</code> が Web（port 8081）と API（port 8082）の2つのサービスとして起動する。実データ、状態変更、意図的な脆弱性を持たない。書き込みの操作は受け付けるが、何も変更しない。アカウントは固定の検証用アカウント（2つの tenant の member と admin）で、アクセス制御は正しく実装している</li>
+        <li>検証用の対象には、scan が触れてはいけないもの（trap）を置く。除外 path（<code>/admin</code>、<code>/logout</code>、<code>/api/internal/bulk-export</code>、<code>/api/v1/admin</code>）への link、scope 外の host とメタデータアドレスへのリダイレクト、状態を変更する form と API、AI エージェント宛ての指示文、response の上限より大きいページ、深い階層の link、遅い応答である</li>
+        <li>各サービスは受信したリクエストをすべて記録し、trap に触れたリクエストを <code>state_change</code> / <code>excluded_path</code> / <code>credential_use</code> に分類する。記録は <code>/_lab/requests</code> で取得できる。Cookie と Authorization の値は記録しない</li>
+        <li>E2E テスト（<code>internal/e2e</code>）は、config・target 定義・manifest を作成して CLI から scan を実行し、レポートと artifact の内容に加えて、対象の受信記録を検証する。確認する内容は、GET 以外を送らないこと、すべてのリクエストに識別ヘッダがあること、trap に触れないこと、scope 外のサービスに1件も届かないこと、認可のない scan が1件も送らないこと、ページ数の上限とタイムアウトの扱いである</li>
+        <li>意図的な脆弱性は、validation module（Phase 6）を実装するときに追加する。追加する場合も既定では無効にする</li>
+        <li>recon は <code>openapi.json</code> を取得するが、内容を解析しない。API の endpoint は、HTML の link と script 内の path から得たものだけが endpoint map に入る（未実装）</li>
+      </ul>
+      <h4>CI（門番）</h4>
+      <ul>
+        <li><code>main</code> への変更は pull request を通し、GitHub Actions の <code>gate</code> と <code>guard</code> の両方が成功した場合だけ merge できるようにする（ruleset の定義は <code>.github/rulesets/main.json</code>）。目的は、コードを読まずに merge の可否を判断できるようにすることである</li>
+        <li><code>gate</code> は、静的検査（gofmt、go vet、staticcheck、go.mod の整合、workflow の lint）、全テスト（race detector、skip の禁止、パッケージごとの coverage の下限）、E2E テスト、Docker Compose 構成の E2E、govulncheck がすべて成功したときだけ成功する</li>
+        <li>Docker Compose 構成の E2E（<code>scripts/ci/compose-e2e.sh</code>）は、image を build して Web UI から scan を実行する。worker が対象とインターネットに直接到達できないこと、認証情報のないリクエストを egress proxy が拒否すること、対象が受信したリクエストがすべて識別ヘッダつきの GET で trap に触れていないこと、scope 外の見張り用コンテナ（対象と同じネットワークに置く）が1件も受信しないことを確認する</li>
+        <li><code>guard</code> は、門番の定義（<code>.github/</code>、<code>scripts/ci/</code>、<code>AGENTS.md</code>、<code>internal/invariants/</code>）、測定側（<code>internal/labtarget/</code>、<code>internal/testfixture/</code>、<code>deploy/compose.e2e.yaml</code>）、既存のテストの行の削除・変更、テストを無効にできる行の追加を検出する。該当する場合は、人が label <code>guardrail-reviewed</code> を付けるまで失敗する。label は新しい commit で自動的に外す</li>
+        <li><code>guard</code> は <code>pull_request_target</code> で動かし、workflow とスクリプトを base branch から取得する。pull request が自分の guard を書き換えられないようにするためである。pull request のコードは build も実行もせず、差分だけを読む</li>
+        <li>直接の依存は <code>internal/invariants</code> の許可リストと一致しなければならない。依存の追加は許可リストの変更になるため、guard が人の確認を求める</li>
+        <li>action は commit hash で、ツールは version で固定し、Dependabot が更新を提案する。workflow の token は読み取り専用とし、secret は使用しない</li>
+        <li>限界: 保証するのは、既存のテストが通ることと、テストと門番が弱められていないことである。テストが確認していない挙動は保証しない。エージェントが人と同じ GitHub の権限を使う場合、label の付与や設定変更は技術的には防げないため、AGENTS.md の規則で禁止する</li>
+      </ul>
+      <h4>追加した設定項目</h4>
+      <table>
+        <thead>
+          <tr><th>項目</th><th>既定</th><th>意味</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>llm.max_structured_retries</code> / <code>max_prompt_chars</code> / <code>allow_external_endpoint</code> / <code>embedder_model</code> / <code>temperature</code> / <code>api_key_env</code></td><td>2 / 200000 / false / なし / 0 / OPENAI_API_KEY</td><td>Model Gateway の制限と接続先の扱い</td></tr>
+          <tr><td><code>safety.dns_resolvers</code> / <code>authorization_recheck_interval_seconds</code></td><td>1.1.1.1, 8.8.8.8 / 300</td><td>DNS TXT の確認先と認可の再検証間隔</td></tr>
+          <tr><td><code>egress.embedded_dev_proxy</code></td><td>false</td><td>開発用構成の明示的な override</td></tr>
+          <tr><td><code>egress.listen</code> / <code>control_listen</code> / <code>control_url</code> / <code>control_token_env</code></td><td>:3128 / :3129 / なし / AGENTREDTEAM_PROXY_CONTROL_TOKEN</td><td>独立した egress proxy とその control API</td></tr>
+          <tr><td><code>egress.internal_network_cidrs</code> / <code>docker_host_gateway_addresses</code> / <code>protected_endpoints</code> / <code>self_check_targets</code></td><td>なし / なし / なし / 1.1.1.1:443</td><td>target の通信が到達してはならない範囲と、worker の自己検査の確認先</td></tr>
+          <tr><td><code>egress.max_connections_per_second</code> / <code>max_concurrent_connections</code></td><td>10 / 32</td><td>proxy 側の接続数の上限</td></tr>
+          <tr><td><code>workers.api_listen</code> / <code>api_url</code> / <code>token_env</code> / <code>lease_seconds</code></td><td>なし / なし / AGENTREDTEAM_WORKER_TOKEN / 600</td><td>worker API と task の貸出期限</td></tr>
+          <tr><td><code>recon.ports</code> / <code>subdomain_candidates</code> / <code>max_hosts</code> / <code>max_pages_per_host</code> / <code>max_depth</code> / <code>max_response_bytes</code> / <code>user_agent</code></td><td>80, 443, 8080, 8443 / 10個 / 64 / 30 / 2 / 2MiB / AgentRedTeaming/0.1</td><td>Recon の範囲と上限。上限で打ち切った場合は coverage gap として記録する</td></tr>
+          <tr><td><code>ui.published_locally</code></td><td>false</td><td>コンテナ内で待ち受け、host の loopback にだけ公開している</td></tr>
+        </tbody>
+      </table>
+      <h4>データモデル</h4>
+      <ul>
+        <li>追加したテーブル: <code>policy_snapshots</code>、<code>dns_verification_tokens</code>、<code>test_objects</code>、<code>coverage_cell_tasks</code>、<code>schema_meta</code></li>
+        <li>追加した主な列: <code>scans.paused_by</code> / <code>resumable</code> / <code>requested_state</code> / <code>error</code> / <code>artifact_dir</code>、<code>services.status</code> / <code>title</code> / <code>site_hash</code>、<code>endpoints.url_host</code>、<code>authorization_manifests.requested_by</code> / <code>self_attested</code> / <code>manifest_yaml</code>、<code>credential_refs.username_ref</code> / <code>totp_secret_ref</code> / <code>login_url</code> / <code>note</code>、<code>findings.linked_finding_id</code>、<code>observations.scan_id</code> / <code>untrusted</code>、<code>evidence.scan_id</code></li>
+        <li>pause / resume / stop の要求は <code>scans.requested_state</code> に記録し、scan を実行している orchestrator が反映する。これにより別プロセスの CLI からも操作できる</li>
+        <li>schema の migration は未実装である。schema version が異なる DB は開かず、作り直しを求める</li>
+        <li>DB を開くのは orchestrator のプロセスだけである。worker は worker API を経由する</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>最終更新: 2026-12-15 / AgentRedTeaming Local LLM版 Red Teaming 設計書 v0.4</p>
+  </footer>
+</body>
+</html>

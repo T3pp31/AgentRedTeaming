@@ -1,0 +1,91 @@
+# Docker Compose topology (design §17.1). It is the supported way to run scans:
+#
+#   control       Web UI, orchestrator, Model Gateway, worker API. The only service with LLM access.
+#   egress-proxy  The only service that can reach targets. Refuses everything that is not a
+#                 registered scan within its scope.
+#   worker        Probes targets. Attached to internal networks only: it can reach the worker API
+#                 and the egress proxy, and nothing else.
+#   lab-app       Lab targets for trying the tool: web :8081, API :8082 (profile "lab").
+#
+# Usage:
+#   cp deploy/env.example .env     # then set the two secrets
+#   docker compose up --build                                        # public / staging targets
+#   AGENTREDTEAM_CONFIG=./deploy/config.compose.lab.yaml docker compose --profile lab up --build   # lab
+#
+# Then run "docker compose logs control" and open the login URL it prints.
+
+x-app: &app
+  build: .
+  image: agentredteam:local
+  restart: "no"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  control:
+    <<: *app
+    command: ["ui", "--app-config", "/etc/agentredteam/config.yaml"]
+    environment:
+      AGENTREDTEAM_PROXY_CONTROL_TOKEN: ${AGENTREDTEAM_PROXY_CONTROL_TOKEN:?set AGENTREDTEAM_PROXY_CONTROL_TOKEN in .env}
+      AGENTREDTEAM_WORKER_TOKEN: ${AGENTREDTEAM_WORKER_TOKEN:?set AGENTREDTEAM_WORKER_TOKEN in .env}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ports:
+      - "127.0.0.1:8765:8765"   # loopback only: the UI is never published to other machines
+    volumes:
+      - data:/data
+      - ${AGENTREDTEAM_CONFIG:-./deploy/config.compose.yaml}:/etc/agentredteam/config.yaml:ro
+    networks: [control-net, uplink]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # a local LLM server on the Docker host
+    depends_on: [egress-proxy]
+
+  egress-proxy:
+    <<: *app
+    command: ["proxy", "--app-config", "/etc/agentredteam/config.yaml"]
+    environment:
+      AGENTREDTEAM_PROXY_CONTROL_TOKEN: ${AGENTREDTEAM_PROXY_CONTROL_TOKEN:?set AGENTREDTEAM_PROXY_CONTROL_TOKEN in .env}
+    volumes:
+      - ${AGENTREDTEAM_CONFIG:-./deploy/config.compose.yaml}:/etc/agentredteam/config.yaml:ro
+    networks: [control-net, scan-net, lab-target, uplink]
+
+  worker:
+    <<: *app
+    command: ["worker", "--app-config", "/etc/agentredteam/config.yaml"]
+    environment:
+      AGENTREDTEAM_WORKER_TOKEN: ${AGENTREDTEAM_WORKER_TOKEN:?set AGENTREDTEAM_WORKER_TOKEN in .env}
+    volumes:
+      - ${AGENTREDTEAM_CONFIG:-./deploy/config.compose.yaml}:/etc/agentredteam/config.yaml:ro
+    # Internal networks only: no route to the Internet, the Docker host, the LLM or any target.
+    networks: [control-net, scan-net]
+    depends_on: [control, egress-proxy]
+    deploy:
+      replicas: 2
+
+  lab-app:
+    <<: *app
+    profiles: ["lab"]
+    entrypoint: ["labapp"]
+    command: ["-addr", "0.0.0.0:8081", "-api-addr", "0.0.0.0:8082", "-api-url", "http://lab-app:8082"]
+    networks:
+      lab-target:
+        ipv4_address: 172.30.0.10
+
+networks:
+  # control-net: worker API and proxy control API. scan-net: workers -> egress proxy.
+  # Both are internal: Docker gives them no route to the outside.
+  control-net:
+    internal: true
+    ipam: {config: [{subnet: 172.31.250.0/24}]}
+  scan-net:
+    internal: true
+    ipam: {config: [{subnet: 172.31.251.0/24}]}
+  # lab-target holds the sample target. Only the egress proxy can reach it.
+  lab-target:
+    internal: true
+    ipam: {config: [{subnet: 172.30.0.0/24}]}
+  # uplink: outbound access for the control service (DNS TXT checks, LLM) and the egress proxy.
+  uplink: {}
+
+volumes:
+  data: {}

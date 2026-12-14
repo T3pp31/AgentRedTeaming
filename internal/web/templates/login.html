@@ -1,0 +1,11 @@
+{{define "content"}}
+<h1>ログイン</h1>
+{{if .Data.Error}}<p class="error">token が正しくありません。</p>{{end}}
+<p>起動時にターミナルへ表示された URL を開くか、表示された token を入力してください。</p>
+<form method="post" action="/login" class="card narrow">
+  <label>token
+    <input type="password" name="token" autocomplete="off" required autofocus>
+  </label>
+  <button type="submit">ログイン</button>
+</form>
+{{end}}

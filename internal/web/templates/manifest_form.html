@@ -1,0 +1,89 @@
+{{define "content"}}
+{{$f := .Data}}
+<h1>authorization manifest を作成: {{$f.TargetName}}</h1>
+<p>manifest は「誰が、いつまで、どの範囲のテストを許可したか」の記録です。下に表示している scope に対して作成され、scope を変更すると無効になります。</p>
+{{if $f.Error}}<p class="error">{{$f.Error}}</p>{{end}}
+
+<div class="card">
+  <h2>許可の対象になる scope</h2>
+  <dl class="kv">
+    <dt>環境</dt><dd>{{$f.Environment}}</dd>
+    <dt>scope hash</dt><dd class="mono">{{$f.ScopeHash}}</dd>
+  </dl>
+  <table>
+    <thead><tr><th>対象</th><th>種類</th><th>扱い</th></tr></thead>
+    <tbody>{{range $f.Scope}}<tr><td class="mono">{{.Value}}</td><td>{{.Type}}</td><td>{{.Role}}</td></tr>{{end}}</tbody>
+  </table>
+  {{if $f.Exclusions}}
+  <table>
+    <thead><tr><th>除外</th><th>種類</th><th>理由</th></tr></thead>
+    <tbody>{{range $f.Exclusions}}<tr><td class="mono">{{if .Host}}{{.Host}}{{end}}{{.Value}}</td><td>{{.Type}}</td><td>{{.Reason}}</td></tr>{{end}}</tbody>
+  </table>
+  {{end}}
+</div>
+
+<form method="post" action="/targets/{{$f.TargetName}}/manifest">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <div class="card">
+    <h2>許可の内容</h2>
+    <label>承認者（対象の所有者、または許可する権限を持つ人）
+      <input type="text" name="approver" value="{{$f.Approver}}" required>
+    </label>
+    <label>実行者（scan を実行する人）
+      <input type="text" name="requested_by" value="{{$f.RequestedBy}}" required>
+      <small>承認者と同じ場合は「self-attested（自己承認）」として画面とレポートに表示されます。</small>
+    </label>
+    <label>有効期間の開始（UTC）
+      <input type="datetime-local" name="valid_from" value="{{$f.ValidFrom}}" required>
+    </label>
+    <label>有効期間の終了（UTC）
+      <input type="datetime-local" name="valid_until" value="{{$f.ValidUntil}}" required>
+      <small>期限を過ぎると scan は自動で停止し、新しい manifest を作るまで再開できません。</small>
+    </label>
+    <h3>許可する scan mode</h3>
+    {{range $f.Modes}}
+    <label class="inline"><input type="checkbox" name="modes" value="{{.Mode}}" {{if .Checked}}checked{{end}}> {{.Mode}}</label>
+    {{end}}
+    <label>最大 rate limit（リクエスト / 秒）
+      <input type="number" name="max_rate" value="{{$f.MaxRate}}" min="0.1" max="1000" step="0.1" required>
+    </label>
+    <h3>状態を変更するテスト</h3>
+    <label class="inline"><input type="checkbox" name="allow_state" {{if $f.AllowState}}checked{{end}}>
+      テストアカウントが所有するオブジェクトの作成・更新・削除を許可する（設定ファイル側でも有効にする必要があります）</label>
+    <label class="inline"><input type="checkbox" name="allow_prod" {{if $f.AllowProd}}checked{{end}}>
+      production 環境でも状態の変更を許可する</label>
+  </div>
+
+  <div class="card">
+    <h2>公開 IP / CIDR の所有確認</h2>
+    {{if $f.PublicIPs}}
+    <p class="warnbox">この target はテスト対象に公開 IP を含みます: {{range $f.PublicIPs}}<code>{{.}}</code> {{end}}<br>
+      IP は DNS で検証できないため、所有を確認した根拠の記録が必要です。</p>
+    {{else}}
+    <p class="hint">テスト対象に公開 IP / CIDR が無い場合は空のままで構いません。</p>
+    {{end}}
+    <table class="rows">
+      <thead><tr><th>IP / CIDR</th><th>確認方法（rdap、whois など）</th><th>根拠（参照番号、URL など）</th><th>確認者</th></tr></thead>
+      <tbody>
+        {{range $f.Evidence}}
+        <tr>
+          <td><input type="text" name="ev_entry" value="{{.Entry}}"></td>
+          <td><input type="text" name="ev_method" value="{{.Method}}"></td>
+          <td><input type="text" name="ev_reference" value="{{.Reference}}"></td>
+          <td><input type="text" name="ev_verified_by" value="{{.VerifiedBy}}"></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <label class="inline"><input type="checkbox" name="confirm" required {{if $f.Confirmed}}checked{{end}}>
+      上に表示された scope について、対象の所有者からテストの許可を得ていることを確認しました。</label>
+  </div>
+  <div class="actions">
+    <button type="submit">manifest を保存</button>
+    <a href="/targets/{{$f.TargetName}}">キャンセル</a>
+  </div>
+</form>
+{{end}}

@@ -1,0 +1,6 @@
+{{define "content"}}
+<h1>{{.Title}}（{{.Data.Status}}）</h1>
+<div class="error">{{.Data.Message}}
+{{if .Data.Details}}<ul class="plain">{{range .Data.Details}}<li>{{.}}</li>{{end}}</ul>{{end}}</div>
+<p>{{if .Data.Back}}<a href="{{.Data.Back}}">戻る</a>{{else}}<a href="/">Targets へ戻る</a>{{end}}</p>
+{{end}}

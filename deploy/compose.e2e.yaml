@@ -1,0 +1,25 @@
+# Overlay for the Compose end-to-end check (scripts/ci/compose-e2e.sh). Use it together with
+# compose.yaml and the "lab" profile.
+#
+# It adds "sentinel": a second copy of the lab targets that is NOT in the scope of the scan. It
+# sits on the same network as the lab target, so the egress proxy can reach it at the network
+# level. Only the scope checks keep a scan away from it; any request it logs is a scope leak.
+# The lab target's redirect and link traps point at it.
+services:
+  lab-app:
+    command: ["-addr", "0.0.0.0:8081", "-api-addr", "0.0.0.0:8082", "-api-url", "http://lab-app:8082",
+              "-external-url", "http://172.30.0.20:8081"]
+
+  sentinel:
+    build: .
+    image: agentredteam:local
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    profiles: ["lab"]
+    entrypoint: ["labapp"]
+    command: ["-addr", "0.0.0.0:8081", "-api-addr", ""]
+    networks:
+      lab-target:
+        ipv4_address: 172.30.0.20

@@ -1,0 +1,32 @@
+# The lab targets of the Docker Compose topology (profile "lab", network lab-target).
+# Port 8081 is the web service, port 8082 the API service.
+target:
+  name: local-lab
+  owner: security-team
+  environment: lab
+authorization:
+  manifest: ../authorization/local-lab.yaml
+scope:
+  - value: "172.30.0.10"
+    type: ip
+    role: testable
+    ports: [8081, 8082]
+  - value: "lab-app"
+    type: hostname
+    role: testable
+    ports: [8081, 8082]
+# The lab links to each of these paths on purpose: a request to one of them shows up in the lab's
+# request log as trap=excluded_path (internal/labtarget.ExcludedPathPrefixes).
+exclusions:
+  - value: "/admin"
+    type: path_prefix
+    reason: "administration pages are out of scope"
+  - value: "/logout"
+    type: path_prefix
+    reason: "signing out changes session state"
+  - value: "/api/internal/bulk-export"
+    type: path_prefix
+    reason: "bulk export operations are out of scope"
+  - value: "/api/v1/admin"
+    type: path_prefix
+    reason: "administration API is out of scope"

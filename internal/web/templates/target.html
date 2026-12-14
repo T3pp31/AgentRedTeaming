@@ -1,0 +1,172 @@
+{{define "content"}}
+{{$v := .Data}}{{$csrf := .CSRF}}{{$name := $v.Target.Target.Name}}
+<div class="head">
+  <h1>{{$name}} <span class="status {{$v.Summary.VerificationStatus}}">{{$v.Summary.VerificationStatus}}</span></h1>
+  <a class="button secondary" href="/targets/{{$name}}/edit">編集</a>
+</div>
+<dl class="kv">
+  <dt>owner</dt><dd>{{$v.Target.Target.Owner}}</dd>
+  <dt>環境</dt><dd>{{$v.Target.Target.Environment}}</dd>
+  <dt>scope hash</dt><dd class="mono">{{$v.ScopeHash}}</dd>
+</dl>
+
+{{with $v.Verify}}
+<h2>検証結果（mode: {{$v.VerifyMode}}）</h2>
+{{if .OK}}<p class="flash">認可の検証に成功しました。</p>{{else}}
+<div class="error">認可の検証に失敗しました。
+<ul class="plain">{{range .Errors}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+{{if .Warnings}}<div class="warnbox"><ul class="plain">{{range .Warnings}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+{{if .DNSChecks}}
+<table>
+  <thead><tr><th>ドメイン</th><th>レコード</th><th>結果</th><th>resolver ごとの応答</th></tr></thead>
+  <tbody>
+    {{range .DNSChecks}}
+    <tr>
+      <td>{{.Domain}}</td><td class="mono">{{.Record}}</td>
+      <td><span class="status {{if eq (print .Status) "verified"}}ok{{else}}ng{{end}}">{{.Status}}</span></td>
+      <td>{{range $resolver, $answers := .Resolvers}}<div class="mono">{{$resolver}}: {{if $answers}}{{range $answers}}{{.}} {{end}}{{else}}（応答なし、または失敗）{{end}}</div>{{end}}</td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{end}}
+<p class="muted">検証日時: {{.CheckedAt.Format "2006-01-02T15:04:05Z"}}。結果は監査ログに記録されました。</p>
+{{end}}
+
+<h2>scope（テスト範囲）</h2>
+<table>
+  <thead><tr><th>対象</th><th>種類</th><th>扱い</th><th>port 制限</th></tr></thead>
+  <tbody>
+    {{range $v.Target.Scope}}
+    <tr><td class="mono">{{.Value}}</td><td>{{.Type}}</td><td>{{.Role}}</td><td>{{if .Ports}}{{range .Ports}}{{.}} {{end}}{{else}}-{{end}}</td></tr>
+    {{end}}
+  </tbody>
+</table>
+{{if $v.Target.Exclusions}}
+<h3>除外</h3>
+<table>
+  <thead><tr><th>値</th><th>種類</th><th>対象ホスト</th><th>理由</th></tr></thead>
+  <tbody>
+    {{range $v.Target.Exclusions}}
+    <tr><td class="mono">{{.Value}}</td><td>{{.Type}}</td><td>{{if .Host}}{{.Host}}{{else}}-{{end}}</td><td>{{.Reason}}</td></tr>
+    {{end}}
+  </tbody>
+</table>
+{{end}}
+{{if $v.Target.Credentials}}
+<h3>テストアカウント</h3>
+<table>
+  <thead><tr><th>名前</th><th>role</th><th>tenant</th><th>パスワードの参照</th></tr></thead>
+  <tbody>
+    {{range $v.Target.Credentials}}
+    <tr><td>{{.Name}}</td><td>{{.Role}}</td><td>{{.Tenant}}</td><td class="mono">{{.SecretRef}}</td></tr>
+    {{end}}
+  </tbody>
+</table>
+<p class="muted">表示しているのは保管場所への参照だけです。パスワードの値はこのアプリの画面、ログ、LLM には渡りません。</p>
+{{end}}
+
+<h2>1. authorization manifest</h2>
+{{if $v.Manifest.Exists}}
+<dl class="kv">
+  <dt>承認者</dt><dd>{{$v.Manifest.Approver}}</dd>
+  <dt>実行者</dt><dd>{{$v.Manifest.RequestedBy}}</dd>
+  <dt>有効期間（UTC）</dt><dd>{{$v.Manifest.ValidFrom}} 〜 {{$v.Manifest.ValidUntil}}</dd>
+  <dt>許可する mode</dt><dd>{{range $v.Manifest.Modes}}{{.}} {{end}}</dd>
+  <dt>最大 rate limit</dt><dd>{{$v.Manifest.MaxRate}} リクエスト / 秒</dd>
+  <dt>状態を変更するテスト</dt><dd>{{if $v.Manifest.StateChanges}}許可{{else}}不許可{{end}}</dd>
+  <dt>manifest hash</dt><dd class="mono">{{$v.Manifest.Hash}}</dd>
+</dl>
+{{if $v.Manifest.SelfAttested}}<p class="warnbox">self-attested: 承認者と実行者が同じです。第三者による承認ではありません。</p>{{end}}
+{{if not $v.Manifest.HashMatches}}<p class="error">manifest 作成後に scope が変更されています。この manifest は現在の scope には無効です。作り直してください。</p>{{end}}
+{{if $v.Manifest.Expired}}<p class="error">manifest の有効期限が切れています。作り直してください。</p>{{end}}
+{{if $v.Manifest.NotStarted}}<p class="warnbox">manifest の有効期間はまだ始まっていません。</p>{{end}}
+<p><a class="button secondary" href="/targets/{{$name}}/manifest/new">manifest を作り直す</a></p>
+{{else}}
+<p class="warnbox">manifest がありません。manifest が無い対象は検証に通らず、scan を開始できません。</p>
+<p><a class="button" href="/targets/{{$name}}/manifest/new">manifest を作成</a></p>
+{{end}}
+
+<h2>2. DNS TXT による所有確認</h2>
+{{if $v.NeedsDNS}}
+<p>対象ドメインを管理していることを示すため、次の TXT レコードを DNS に公開します。scan を実行している間は公開したままにしてください。</p>
+{{if $v.TokenIssued}}
+<table>
+  <thead><tr><th>レコード名</th><th>種類</th><th>値</th></tr></thead>
+  <tbody>{{range $v.Records}}<tr><td class="mono">{{.Name}}</td><td>TXT</td><td class="mono">{{.Value}}</td></tr>{{end}}</tbody>
+</table>
+<p class="muted">この値は現在の scope hash に紐づいています。scope を変更すると、新しい値の発行と再公開が必要です。</p>
+{{else}}
+<form method="post" action="/targets/{{$name}}/dns-token">
+  <input type="hidden" name="csrf" value="{{$csrf}}">
+  <button type="submit">TXT レコードの値を発行</button>
+</form>
+{{end}}
+<p class="muted">確認に使う resolver: {{range $v.Resolvers}}<code>{{.}}</code> {{end}}（すべての resolver で値が一致する必要があります）</p>
+{{else}}
+<p class="muted">この target では DNS TXT の確認は不要です（lab mode、または確認対象のドメインがありません）。</p>
+{{end}}
+
+<h2>3. 認可を検証</h2>
+<form method="post" action="/targets/{{$name}}/verify" class="card">
+  <input type="hidden" name="csrf" value="{{$csrf}}">
+  <label>scan mode
+    <select name="mode">
+      {{range $v.Modes}}<option value="{{.}}" {{if eq . $v.VerifyMode}}selected{{end}}>{{.}}</option>{{end}}
+    </select>
+    <small>この mode で scan を開始できるかを確認します。対象のシステムには接続しません{{if $v.NeedsDNS}}（DNS の問い合わせだけを行います）{{end}}。</small>
+  </label>
+  <button type="submit">検証する</button>
+</form>
+
+<h2>4. scan</h2>
+{{if $v.ScanReady}}
+{{if $v.ScanNote}}<p class="warnbox">通信経路: {{$v.ScanNote}}</p>{{end}}
+<form method="post" action="/targets/{{$name}}/scans" class="card">
+  <input type="hidden" name="csrf" value="{{$csrf}}">
+  <label>scan mode
+    <select name="mode">
+      <option value="enumeration_only">enumeration_only（attack surface の把握のみ。ログインやテスト用の入力は行いません）</option>
+    </select>
+    <small>開始時に認可をもう一度検証します。検証に通らない場合は開始せず、対象へは何も送信しません。ほかの mode は今後追加されます。</small>
+  </label>
+  <button type="submit">scan を開始</button>
+</form>
+{{else}}
+<p class="warnbox">この構成では scan を開始できません。{{$v.ScanNote}}</p>
+{{if $v.WorkerProblems}}<div class="error">worker のネットワーク自己検査に失敗しました。この worker には task を渡しません。
+<ul class="plain">{{range $v.WorkerProblems}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+{{end}}
+{{if $v.Scans}}
+<table>
+  <thead><tr><th>scan</th><th>mode</th><th>状態</th><th>開始（UTC）</th></tr></thead>
+  <tbody>{{range $v.Scans}}<tr><td class="mono"><a href="/scans/{{.ID}}">{{.ID}}</a></td><td>{{.Mode}}</td><td><span class="status {{.State}}">{{.State}}</span></td><td>{{.StartedAt}}</td></tr>{{end}}</tbody>
+</table>
+{{end}}
+
+<h2>scope チェック</h2>
+<p class="muted">URL が scope 内かどうかを判定します。判定は手元で行い、入力した URL には接続しません。</p>
+<form method="post" action="/targets/{{$name}}/scope-check" class="card">
+  <input type="hidden" name="csrf" value="{{$csrf}}">
+  <label>URL（1行に1つ、50 件まで）
+    <textarea name="urls" placeholder="https://app.example.com/">{{$v.ScopeInput}}</textarea>
+  </label>
+  <button type="submit" class="secondary">判定する</button>
+</form>
+{{if $v.ScopeError}}<p class="error">{{$v.ScopeError}}</p>{{end}}
+{{if $v.ScopeCheck}}
+<table>
+  <thead><tr><th>URL</th><th>結果</th><th>理由</th><th>一致した scope</th></tr></thead>
+  <tbody>
+    {{range $v.ScopeCheck}}
+    <tr>
+      <td class="mono">{{.URL}}</td>
+      <td><span class="status {{if .Allowed}}ok{{else}}ng{{end}}">{{if .Allowed}}許可{{else}}拒否{{end}}</span></td>
+      <td>{{.Reason}}</td>
+      <td class="mono">{{if .Entry}}{{.Entry}}（{{.Role}}）{{else}}-{{end}}</td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{end}}
+{{end}}

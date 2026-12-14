@@ -1,0 +1,31 @@
+# targets/example.yaml (design §13.4)
+target:
+  name: example-staging
+  owner: security-team
+  environment: staging
+authorization:
+  manifest: ../authorization/example-staging.yaml
+scope:
+  - value: "*.staging.example.test"
+    type: wildcard
+    role: testable
+  - value: "idp.example.test"
+    type: hostname
+    role: supporting_only
+exclusions:
+  - value: "payments.staging.example.test"
+    type: hostname
+    reason: "external payment workflow is out of scope"
+  - value: "/api/internal/bulk-export"
+    type: path_prefix
+    host: "api.staging.example.test"
+    reason: "bulk export operations are out of scope"
+credentials:
+  - name: admin-a
+    role: admin
+    tenant: tenant-a
+    secret_ref: env:AGENTREDTEAM_TEST_ACCOUNT_ADMIN_PASSWORD
+  - name: member-a
+    role: member
+    tenant: tenant-a
+    secret_ref: env:AGENTREDTEAM_TEST_ACCOUNT_MEMBER_PASSWORD

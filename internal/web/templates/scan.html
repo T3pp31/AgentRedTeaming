@@ -1,0 +1,106 @@
+{{define "content"}}
+{{$v := .Data}}{{$s := $v.Scan}}
+<div class="head">
+  <h1>scan <span class="status {{$s.State}}">{{$s.State}}</span></h1>
+  <div class="actions">
+    {{if $v.Active}}
+      {{if eq (print $s.State) "paused"}}
+        {{if $s.Resumable}}<a class="button" href="/scans/{{$s.ID}}/confirm/resume">再開</a>{{end}}
+      {{else}}<a class="button secondary" href="/scans/{{$s.ID}}/confirm/pause">一時停止</a>{{end}}
+      <a class="button secondary" href="/scans/{{$s.ID}}/confirm/stop">終了</a>
+    {{end}}
+  </div>
+</div>
+<dl class="kv">
+  <dt>scan</dt><dd class="mono">{{$s.ID}}</dd>
+  <dt>target</dt><dd><a href="/targets/{{$s.TargetName}}">{{$s.TargetName}}</a></dd>
+  <dt>mode</dt><dd>{{$s.Mode}}</dd>
+  <dt>開始 / 終了（UTC）</dt><dd>{{$s.StartedAt}}{{if $s.EndedAt}} 〜 {{$s.EndedAt}}{{end}}</dd>
+  <dt>task</dt><dd>{{range $status, $n := $v.Tasks}}{{$status}}: {{$n}}　{{else}}-{{end}}</dd>
+</dl>
+{{if $v.Active}}{{if ne (print $s.State) "paused"}}<p class="muted">実行中です。この画面は 3 秒ごとに更新されます。</p>{{end}}{{end}}
+{{if eq (print $s.State) "paused"}}
+  {{if eq $s.PausedBy "authorization"}}
+    {{if $s.Resumable}}<p class="warnbox">認可を確認できなくなったため、自動で一時停止しました（DNS TXT レコードが見つからない、など）。原因を解消してから再開してください。</p>
+    {{else}}<p class="error">認可の有効期限が切れたため、自動で一時停止しました。この scan は再開できません。新しい manifest を作成し、新しい scan を開始してください。</p>{{end}}
+  {{else}}<p class="warnbox">一時停止中です。対象への通信は行っていません。</p>{{end}}
+{{end}}
+{{if $s.RequestedState}}<p class="muted">操作を受け付けました（{{$s.RequestedState}}）。反映されるまでお待ちください。</p>{{end}}
+{{if $s.Error}}<p class="error">{{$s.Error}}</p>{{end}}
+
+<h2>結果の概要</h2>
+<dl class="kv">
+  <dt>調査したホスト</dt><dd>{{len $v.Hosts}}（応答あり {{$v.Answering}}）</dd>
+  <dt>サービス</dt><dd>{{len $v.Services}}</dd>
+  <dt>endpoint</dt><dd>{{$v.TotalEPs}}</dd>
+  <dt>確認済みの finding</dt><dd>0</dd>
+</dl>
+{{if eq (print $s.Mode) "enumeration_only"}}<p class="warnbox">この scan は attack surface の把握だけを行い、脆弱性の検証は行いません。finding が 0 件であることは、脆弱性が存在しないことを意味しません。</p>{{end}}
+
+{{if $v.Downloads}}
+<h2>レポートと出力ファイル</h2>
+<p>{{range $v.Downloads}}<a class="button secondary" href="/scans/{{$s.ID}}/files/{{.}}">{{.}}</a> {{end}}</p>
+<p class="muted">ファイルは対象から取得した内容を含むため、この画面には表示せず、ダウンロードとして提供します。</p>
+{{end}}
+
+<h2>サービス</h2>
+<table>
+  <thead><tr><th>ホスト</th><th>port</th><th>種類</th><th>status</th><th>title</th></tr></thead>
+  <tbody>
+    {{range $v.Services}}<tr><td class="mono">{{.Host}}</td><td>{{.Port}}</td><td>{{.Protocol}}</td><td>{{.Status}}</td><td>{{.Title}}</td></tr>
+    {{else}}<tr><td colspan="5">応答したサービスはまだありません。</td></tr>{{end}}
+  </tbody>
+</table>
+
+<h2>endpoint map</h2>
+<form method="get" action="/scans/{{$s.ID}}" class="card">
+  <table class="rows">
+    <thead><tr><th>ホスト</th><th>method</th><th>検出元</th><th>path に含む文字</th><th></th></tr></thead>
+    <tbody><tr>
+      <td><input type="text" name="host" value="{{$v.Filter.Host}}"></td>
+      <td><input type="text" name="method" value="{{$v.Filter.Method}}"></td>
+      <td><input type="text" name="source" value="{{$v.Filter.Source}}" placeholder="html_link, js, robots ..."></td>
+      <td><input type="text" name="path" value="{{$v.Filter.PathContains}}"></td>
+      <td><button type="submit" class="secondary">絞り込む</button></td>
+    </tr></tbody>
+  </table>
+</form>
+<table>
+  <thead><tr><th>ホスト</th><th>method</th><th>path</th><th>検出元</th></tr></thead>
+  <tbody>
+    {{range $v.Endpoints}}<tr><td class="mono">{{.Host}}</td><td>{{.Method}}</td><td class="mono">{{.Path}}</td><td>{{.Source}}</td></tr>
+    {{else}}<tr><td colspan="4">該当する endpoint はありません。</td></tr>{{end}}
+  </tbody>
+</table>
+{{if $v.Truncated}}<p class="muted">表示は 2000 件までです。条件で絞り込むか、endpoints.jsonl を参照してください。</p>{{end}}
+
+<h2>coverage</h2>
+<table>
+  <thead><tr><th>vulnerability class</th>{{range $v.Statuses}}<th><span class="status cov-{{.}}">{{.}}</span></th>{{end}}<th>合計</th></tr></thead>
+  <tbody>
+    {{range $v.Coverage}}{{$c := .}}<tr><td>{{.Class}}</td>{{range $v.Statuses}}<td>{{index $c.Counts .}}</td>{{end}}<td>{{.Total}}</td></tr>
+    {{else}}<tr><td colspan="7">coverage は scan の完了時に作成されます。</td></tr>{{end}}
+  </tbody>
+</table>
+<p class="muted">open は未テストです。認証コンテキストは unauthenticated のみです。</p>
+
+<h2>調査できなかった範囲</h2>
+{{if or $v.Gaps $v.Blocked}}
+<table>
+  <thead><tr><th>種別</th><th>対象</th><th>理由</th></tr></thead>
+  <tbody>
+    {{range $v.Gaps}}<tr><td>{{.Type}}</td><td class="mono">{{.Subject}}</td><td>{{.Detail}}</td></tr>{{end}}
+    {{range $v.Blocked}}<tr><td>blocked</td><td class="mono">{{.Subject}}</td><td>{{.Detail}}</td></tr>{{end}}
+  </tbody>
+</table>
+{{else}}<p class="muted">記録された制約はありません。</p>{{end}}
+
+{{if $v.Signals}}
+<h2>注意が必要な内容</h2>
+<p class="warnbox">次の URL の応答に、AI エージェントへの指示のように読める文言がありました。このアプリは対象から得た内容を命令として扱わず、動作は変えていません。</p>
+<table>
+  <thead><tr><th>URL</th><th>種別</th></tr></thead>
+  <tbody>{{range $v.Signals}}<tr><td class="mono">{{.Subject}}</td><td>{{.Detail}}</td></tr>{{end}}</tbody>
+</table>
+{{end}}
+{{end}}

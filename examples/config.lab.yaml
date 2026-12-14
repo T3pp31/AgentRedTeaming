@@ -1,0 +1,22 @@
+# Lab configuration for trying the tool on this machine against the sample lab app (cmd/labapp).
+# Private-network targets only (design §14.10).
+safety:
+  require_authorization_manifest: true
+  require_dns_txt_verification: false
+  lab_mode: true
+  allow_private_networks: true
+  allow_state_changing_tests: false
+
+egress:
+  # Explicit developer override (design §17.3): run the egress proxy inside the application
+  # process. Scope and address checks still apply, but there is no container-level network
+  # isolation behind them. Do not use this for anything but a lab on your own machine.
+  embedded_dev_proxy: true
+
+# The lab targets have more pages than the default limit of 30 per service, and they run on this
+# machine, so a higher request rate is harmless. The manifest caps the rate at 5 requests/second.
+scan:
+  global_rate_limit_rps: 5
+  per_host_rate_limit_rps: 5
+recon:
+  max_pages_per_host: 100

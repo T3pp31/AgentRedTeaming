@@ -1,0 +1,15 @@
+{{define "content"}}
+<h1>{{.Data.Info.Title}}</h1>
+<dl class="kv">
+  <dt>scan</dt><dd class="mono">{{.Data.Scan.ID}}</dd>
+  <dt>target</dt><dd>{{.Data.Scan.TargetName}}</dd>
+  <dt>現在の状態</dt><dd><span class="status {{.Data.Scan.State}}">{{.Data.Scan.State}}</span></dd>
+</dl>
+<p>{{.Data.Info.Text}}</p>
+<form method="post" action="/scans/{{.Data.Scan.ID}}/{{.Data.Action}}" class="actions">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <input type="hidden" name="confirm" value="yes">
+  <button type="submit">{{.Data.Info.Button}}</button>
+  <a href="/scans/{{.Data.Scan.ID}}">キャンセル</a>
+</form>
+{{end}}

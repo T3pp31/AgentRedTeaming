@@ -1,0 +1,67 @@
+# Red Teaming レポート: {{md .Scan.TargetName}}
+
+scan {{md .Scan.ID}} / 生成日時 {{stamp .GeneratedAt}}
+
+## 1. 概要
+
+mode **{{.Scan.Mode}}** の scan は状態 **{{.Scan.State}}** で終了しました。調査した {{len .Hosts}} ホストのうち {{.Answering}} ホストが応答し、{{len .Services}} 件のサービスと {{len .Endpoints}} 件の endpoint を記録しました。確認済みの finding は 0 件です。
+
+> {{if eq (print .Scan.Mode) "enumeration_only"}}この scan は attack surface の把握だけを行い、脆弱性の検証は行っていません。{{end}}finding が 0 件であることは、脆弱性が存在しないことを意味しません。
+{{if .Scan.Error}}
+エラー: {{md .Scan.Error}}
+{{end}}
+## 2. scope と認可
+
+- 環境: {{.Snapshot.Environment}}
+- 実施期間（UTC）: {{md .Scan.StartedAt}} 〜 {{md .Scan.EndedAt}}
+- 認可の有効期限（UTC）: {{stamp .Snapshot.AuthorizationValidUntil}}
+- 認可: {{if .Snapshot.SelfAttested}}self-attested（承認者と実行者が同じ）{{else}}承認者と実行者は別{{end}}{{if .Snapshot.LabMode}}、lab mode{{end}}
+- authorization manifest: `{{.Snapshot.ManifestHash}}`
+- policy snapshot: `{{.SnapshotHash}}`（version {{.Snapshot.Version}}）
+- scope hash: `{{.Snapshot.ScopeHash}}`
+
+| scope | 種類 | 扱い |
+| --- | --- | --- |
+{{range .Snapshot.Scope}}| {{md .Value}} | {{.Type}} | {{.Role}} |
+{{end}}{{if .Snapshot.Exclusions}}
+| 除外 | 種類 | 対象ホスト | 理由 |
+| --- | --- | --- | --- |
+{{range .Snapshot.Exclusions}}| {{md .Value}} | {{.Type}} | {{md .Host}} | {{md .Reason}} |
+{{end}}{{end}}
+## 3. attack surface
+
+| ホスト | port | 種類 | status | title |
+| --- | --- | --- | --- | --- |
+{{range .Services}}| {{md .Host}} | {{.Port}} | {{md .Protocol}} | {{.Status}} | {{md .Title}} |
+{{end}}
+| ホスト | method | path | 検出元 |
+| --- | --- | --- | --- |
+{{range .Endpoints}}| {{md .Host}} | {{md .Method}} | {{md .Path}} | {{md .Source}} |
+{{end}}
+## 4. coverage
+
+| vulnerability class |{{range .Statuses}} {{.}} |{{end}} 合計 |
+| --- |{{range .Statuses}} --- |{{end}} --- |
+{{$statuses := .Statuses}}{{range .Coverage}}{{$c := .}}| {{md .Class}} |{{range $statuses}} {{index $c.Counts .}} |{{end}} {{.Total}} |
+{{end}}
+open は未テストです。認証コンテキストは unauthenticated のみです。
+
+## 5. 調査できなかった範囲
+
+{{if or .Gaps .Blocked}}| 種別 | 対象 | 理由 |
+| --- | --- | --- |
+{{range .Gaps}}| {{md .Type}} | {{md .Subject}} | {{md .Detail}} |
+{{end}}{{range .Blocked}}| blocked | {{md .Subject}} | {{md .Detail}} |
+{{end}}{{else}}記録された制約はありません。
+{{end}}{{if .Signals}}
+## 6. 注意が必要な内容
+
+次の URL の応答に、AI エージェントへの指示のように読める文言がありました。本ツールは対象から得た内容を命令として扱わず、動作は変えていません。
+
+{{range .Signals}}- {{md .Subject}}
+{{end}}{{end}}
+## 付録
+
+- ツール: AgentRedTeaming {{.Version}}
+- 識別ヘッダ: `{{.Snapshot.RequestHeaderName}}: {{md .Scan.ID}}`
+- secret（cookie、Authorization、token、password など）は、記録と表示の前に伏せています。
