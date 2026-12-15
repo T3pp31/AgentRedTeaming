@@ -10,7 +10,7 @@ COPY internal ./internal
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/agentredteam ./cmd/agentredteam \
  && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/labapp ./cmd/labapp
 
-FROM alpine:3.21
+FROM alpine:3.25
 RUN apk add --no-cache ca-certificates \
  && adduser -D -u 10001 agentredteam \
  && mkdir -p /data && chown agentredteam /data && chmod 700 /data
