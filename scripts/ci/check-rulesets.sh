@@ -18,27 +18,33 @@ check_tree() {
   [ -f "$review" ] || { fail ".github/rulesets/main-review.json is missing"; return 1; }
   [ -f "$codeowners" ] || { fail ".github/CODEOWNERS is missing"; return 1; }
 
-  jq -e '
-    .enforcement == "active" and
-    .conditions.ref_name.include == ["~DEFAULT_BRANCH"] and
-    (.bypass_actors | length == 0) and
-    ([.rules[].type] | index("pull_request") != null) and
-    ([.rules[] | select(.type == "required_status_checks") | .parameters.strict_required_status_checks_policy] == [true]) and
-    ([.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] | sort == ["gate", "guard"])
+  jq -e -s '
+    length == 1 and
+    (.[0] as $ruleset |
+      $ruleset.enforcement == "active" and
+      $ruleset.conditions.ref_name.include == ["~DEFAULT_BRANCH"] and
+      ($ruleset.bypass_actors | length == 0) and
+      ([$ruleset.rules[].type] | index("pull_request") != null) and
+      ([$ruleset.rules[] | select(.type == "required_status_checks") | .parameters.strict_required_status_checks_policy] == [true]) and
+      ([$ruleset.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] | sort == ["gate", "guard"])
+    )
   ' "$main" >/dev/null || { fail "main.json must require pull requests and the gate/guard checks without bypass actors"; return 1; }
 
-  jq -e '
-    .enforcement == "active" and
-    .conditions.ref_name.include == ["~DEFAULT_BRANCH"] and
-    (.bypass_actors | length == 1) and
-    (.bypass_actors[0].actor_id == 37261985) and
-    (.bypass_actors[0].actor_type == "User") and
-    (.bypass_actors[0].bypass_mode == "pull_request") and
-    (.rules | length == 1) and
-    (.rules[0].type == "pull_request") and
-    (.rules[0].parameters.required_approving_review_count == 1) and
-    (.rules[0].parameters.dismiss_stale_reviews_on_push == true) and
-    (.rules[0].parameters.require_code_owner_review == true)
+  jq -e -s '
+    length == 1 and
+    (.[0] as $ruleset |
+      $ruleset.enforcement == "active" and
+      $ruleset.conditions.ref_name.include == ["~DEFAULT_BRANCH"] and
+      ($ruleset.bypass_actors | length == 1) and
+      ($ruleset.bypass_actors[0].actor_id == 37261985) and
+      ($ruleset.bypass_actors[0].actor_type == "User") and
+      ($ruleset.bypass_actors[0].bypass_mode == "pull_request") and
+      ($ruleset.rules | length == 1) and
+      ($ruleset.rules[0].type == "pull_request") and
+      ($ruleset.rules[0].parameters.required_approving_review_count == 1) and
+      ($ruleset.rules[0].parameters.dismiss_stale_reviews_on_push == true) and
+      ($ruleset.rules[0].parameters.require_code_owner_review == true)
+    )
   ' "$review" >/dev/null || { fail "main-review.json must require fresh owner review and limit the owner bypass to pull request reviews"; return 1; }
 
   awk '
@@ -101,5 +107,9 @@ jq '.bypass_actors = [{"actor_id": 37261985, "actor_type": "User", "bypass_mode"
   "$tmp/main-bypass/.github/rulesets/main.json" >"$tmp/main-bypass/ruleset.json"
 mv "$tmp/main-bypass/ruleset.json" "$tmp/main-bypass/.github/rulesets/main.json"
 assert_invalid "$tmp/main-bypass" "bypass actor in main ruleset"
+
+copy_fixture "$tmp/concatenated-json"
+printf '\n{}\n' >>"$tmp/concatenated-json/.github/rulesets/main-review.json"
+assert_invalid "$tmp/concatenated-json" "concatenated JSON objects"
 
 echo "ruleset check: ok"
