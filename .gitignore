@@ -4,7 +4,7 @@
 /agentredteam
 *.test
 *.out
-coverage.*
+/coverage.*
 
 # Secrets and local config (design §4.4, §13.3)
 .env
@@ -13,7 +13,7 @@ coverage.*
 /config.yaml
 
 # Scan outputs and state may contain sensitive evidence
-artifacts/
+/artifacts/
 *.db
 *.db-wal
 *.db-shm

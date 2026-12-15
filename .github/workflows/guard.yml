@@ -1,62 +1,121 @@
 # Guard: asks for a human when a pull request changes the gate itself or weakens existing tests
-# (scripts/ci/guard.sh explains the rules).
+# (scripts/ci/guard.sh explains the rules). It reports the commit status "guard" on the head
+# commit of the pull request; branch protection requires that status.
 #
-# It runs on pull_request_target, so the workflow and the script come from the base branch: a
-# pull request cannot edit its own guard. That trigger is only safe because this job never builds
-# or runs code from the pull request. It fetches the commits and reads the diff. Keep it that way.
+# It runs on workflow_run, so this workflow and the script always come from the default branch:
+# a pull request cannot edit its own guard. That is only safe because this job never builds or
+# runs code from the pull request. It fetches the commits and reads the diff. Keep it that way.
 name: guard
 
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize, labeled, unlabeled]
+  workflow_run:
+    workflows: [guard-request]
+    types: [completed]
 
 permissions:
   contents: read
 
 concurrency:
-  group: guard-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: guard-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
 
 jobs:
-  guard:
-    name: guard
+  evaluate:
+    name: evaluate
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
-      pull-requests: write # only to remove the approval label when new commits arrive
+      pull-requests: write # read the pull request; remove an outdated approval label
+      statuses: write # report the result on the head commit
+      actions: read # find out when the head commit arrived
     env:
+      GH_TOKEN: ${{ github.token }}
       LABEL: guardrail-reviewed
-      PR_NUMBER: ${{ github.event.pull_request.number }}
-      BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-      EVENT_ACTION: ${{ github.event.action }}
-      LABEL_SET: ${{ contains(github.event.pull_request.labels.*.name, 'guardrail-reviewed') }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
-      # The base branch: trusted workflow, trusted script.
+      # The default branch: trusted workflow, trusted script.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: fetch the pull request commits (as data; nothing from them is executed)
-        run: git fetch --no-tags origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/pull/head"
-      # The label approves the commits a human looked at. When the pull request is opened or new
-      # commits are pushed, an existing label says nothing about them, so it is removed.
-      - name: an approval does not carry over to new commits
-        id: approval
-        env:
-          GH_TOKEN: ${{ github.token }}
+
+      - name: find the pull request
+        id: pr
         run: |
-          approved="$LABEL_SET"
-          if [ "$EVENT_ACTION" = "opened" ] || [ "$EVENT_ACTION" = "synchronize" ]; then
-            if [ "$LABEL_SET" = "true" ]; then
+          number="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/pulls" \
+            --jq '[.[] | select(.state == "open" and .head.sha == "'"${HEAD_SHA}"'")][0].number // empty')"
+          if [ -z "$number" ]; then
+            echo "no open pull request has ${HEAD_SHA} as its head; nothing to report"
+            exit 0
+          fi
+          echo "number=$number" >>"$GITHUB_OUTPUT"
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" \
+            -f state=pending -f context=guard -f description="evaluating" -f target_url="$RUN_URL" >/dev/null
+
+      - name: fetch the pull request commits (as data; nothing from them is executed)
+        if: steps.pr.outputs.number != ''
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          git fetch --no-tags origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/pull/head"
+          if [ "$(git rev-parse refs/remotes/pull/head)" != "$HEAD_SHA" ]; then
+            echo "the pull request has moved on; the newer commit gets its own evaluation"
+            exit 1
+          fi
+
+      # The label approves the commits a human looked at. It counts only when it was set after
+      # the head commit arrived; an older label says nothing about this commit and is removed.
+      # Both times come from GitHub, not from the commits.
+      - name: is this commit approved by a human?
+        id: approval
+        if: steps.pr.outputs.number != ''
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          approved=false
+          has_label="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels" --jq 'any(.[]; .name == "'"$LABEL"'")')"
+          if [ "$has_label" = "true" ]; then
+            arrived="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/guard-request.yml/runs?head_sha=${HEAD_SHA}&event=pull_request&per_page=100" \
+              --jq '[.workflow_runs[].created_at] | min // empty')"
+            labeled="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/events" \
+              --jq '.[] | select(.event == "labeled" and .label.name == "'"$LABEL"'") | .created_at' | sort | tail -n 1)"
+            echo "head commit arrived: ${arrived:-unknown}; label set: ${labeled:-unknown}"
+            if [ -n "$arrived" ] && [ -n "$labeled" ] && [[ "$labeled" > "$arrived" ]]; then
+              approved=true
+            else
               gh api -X DELETE "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels/${LABEL}" >/dev/null
-              echo "removed the label \"$LABEL\": it was set before these commits"
+              echo "removed the label \"$LABEL\": it was set before this commit arrived"
             fi
-            approved=false
           fi
           echo "approved=$approved" >>"$GITHUB_OUTPUT"
+
       - name: guard
+        id: guard
+        if: steps.pr.outputs.number != ''
         env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
           GUARD_APPROVED: ${{ steps.approval.outputs.approved }}
-        run: scripts/ci/guard.sh "$BASE_SHA" "$HEAD_SHA"
+        run: |
+          base="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq .base.sha)"
+          scripts/ci/guard.sh "$base" "$HEAD_SHA"
+
+      # Anything but a clean pass is reported as a failure, including an error in a step above.
+      - name: report the result on the head commit
+        if: always() && steps.pr.outputs.number != ''
+        env:
+          OUTCOME: ${{ steps.guard.outcome }}
+          APPROVED: ${{ steps.approval.outputs.approved }}
+        run: |
+          if [ "$OUTCOME" = "success" ] && [ "$APPROVED" = "true" ]; then
+            state=success description="a human approved this commit"
+          elif [ "$OUTCOME" = "success" ]; then
+            state=success description="no human review needed"
+          else
+            state=failure description="human review needed: see the run, then set the label ${LABEL}"
+          fi
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" \
+            -f state="$state" -f context=guard -f description="$description" -f target_url="$RUN_URL" >/dev/null
+          echo "guard: $state ($description)"

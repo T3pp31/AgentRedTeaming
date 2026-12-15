@@ -119,7 +119,7 @@ docs/                  設計書
 - 既存のテストが新しい仕様と矛盾する場合は、テストを書き換える前に、仕様の変更であることを pull request に明記します。
 - 新しいコードにはテストを付けます。一覧にないパッケージの coverage の下限は 70% です（`scripts/ci/coverage-floors.txt`）。
 - push する前に、手元で `go test -race ./...`、`scripts/ci/coverage.sh`、scan の挙動やネットワーク構成を変えた場合は `scripts/ci/compose-e2e.sh` を実行します。
-- `pull_request_target` で動く `guard.yml` には、pull request のコードを build・実行する step を追加しません。
+- `guard.yml` は `workflow_run` で default branch から動き、書き込み権限のある token を持ちます。pull request のコードを build・実行する step を追加しません。
 
 ## 9. ドキュメント
 

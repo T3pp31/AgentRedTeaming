@@ -15,7 +15,7 @@
 #
 # With such a change the script fails, unless a human has approved this exact commit by setting
 # the label named below. It only reads the diff; it never builds or runs the code under review,
-# so it is safe to run from a pull_request_target workflow.
+# so it is safe to run with a privileged token (.github/workflows/guard.yml).
 #
 # Usage: guard.sh BASE_COMMIT HEAD_COMMIT
 # Environment: GUARD_APPROVED=true when the approval label is set on the pull request.

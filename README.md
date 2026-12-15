@@ -92,7 +92,7 @@ E2E テスト（`internal/e2e`）は、設定ファイル・target 定義・auth
 | check | 内容 |
 | --- | --- |
 | `gate`（`.github/workflows/ci.yml`） | 下の5つの job がすべて成功したときだけ成功します |
-| `guard`（`.github/workflows/guard.yml`） | 門番そのものや既存のテストを弱める変更を検出し、人の確認を求めます |
+| `guard`（`.github/workflows/guard.yml`） | 門番そのものや既存のテストを弱める変更を検出し、人の確認を求めます。default branch の定義で動くので、pull request からは書き換えられません |
 
 `gate` がまとめる job は次のとおりです。
 

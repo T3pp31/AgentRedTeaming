@@ -1,0 +1,21 @@
+# Asks for a guard evaluation. This workflow does nothing itself: its completion triggers guard.yml,
+# which runs from the default branch and reports the commit status "guard" on the pull request.
+#
+# A pull request can change or delete this file, because pull_request workflows come from the
+# pull request. That does not help it: without this run, "guard" is never reported and the
+# required status stays pending.
+name: guard-request
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions: {}
+
+jobs:
+  request:
+    name: request guard evaluation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "guard evaluation requested"
