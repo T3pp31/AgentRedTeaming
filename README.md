@@ -142,6 +142,9 @@ gh label create guardrail-reviewed --description "A human reviewed the items rep
 
 # main の保護: 直接 push の禁止、pull request の必須化、gate と guard の必須化
 gh api -X POST repos/T3pp31/AgentRedTeaming/rulesets --input .github/rulesets/main.json
+
+# main の承認ルール: code owner review の必須化（T3pp31 は PR 要件だけ bypass 可）
+gh api -X PUT repos/T3pp31/AgentRedTeaming/branches/main/protection --input .github/branch-protection/main.json
 ```
 
 加えて、リポジトリの Settings で次を有効にします。
