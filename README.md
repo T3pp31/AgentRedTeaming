@@ -98,7 +98,7 @@ E2E テスト（`internal/e2e`）は、設定ファイル・target 定義・auth
 
 | job | 確認する内容 |
 | --- | --- |
-| static checks | `gofmt`、`go vet`、staticcheck、`go.mod` / `go.sum` の整合、workflow の lint、CI スクリプトの自己テスト |
+| static checks | `gofmt`、`go vet`、staticcheck、`go.mod` / `go.sum` の整合、workflow の lint、CI スクリプトの自己テスト、ruleset と CODEOWNERS の検証 |
 | tests | 全テスト（race detector つき）、skip されたテストがないこと、パッケージごとの coverage の下限（`scripts/ci/coverage-floors.txt`） |
 | e2e | 検証用の対象への scan を3回繰り返し、受信側の記録を確認 |
 | e2e (Docker Compose) | image を build して Compose 構成で scan を実行。worker が対象やインターネットに直接届かないこと、scope 外の見張り用コンテナに1件も届かないことを確認 |
@@ -130,6 +130,7 @@ CI が成功していても、次の変更を含む pull request は `guard` が
 go test -race -count=1 -coverpkg=./... -coverprofile=cover.out ./... && scripts/ci/coverage.sh cover.out
 scripts/ci/compose-e2e.sh        # Docker が必要。127.0.0.1:8765 を使用
 scripts/ci/guard.sh origin/main HEAD
+scripts/ci/check-rulesets.sh
 ```
 
 ### 最初に1回だけ行う GitHub 側の設定

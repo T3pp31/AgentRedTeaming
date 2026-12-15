@@ -60,6 +60,7 @@ jobs:
         run: |
           for f in scripts/ci/*.sh; do bash -n "$f"; done
           scripts/ci/guard-selftest.sh
+          scripts/ci/check-rulesets.sh
 
   test:
     name: tests
