@@ -117,7 +117,7 @@ CI が成功していても、次の変更を含む pull request は `guard` が
 
 `guard` が示した項目を人が確認し、問題がなければ pull request に label `guardrail-reviewed` を付けると成功します。新しい commit が push されると label は自動で外れます。この label を付けるのは人だけです。
 
-つまり、`gate` と `guard` が両方とも成功していて label を付けていない pull request は、コードを読まずに merge できます。`guard` が失敗した pull request だけ、示された項目を読みます。
+つまり、コードを読まずに merge してよいのは、`gate` と `guard` が両方とも成功し、merge する人が `T3pp31` 以外なら `T3pp31` の approving review がある pull request です。`guard` が失敗した pull request だけ、示された項目を読みます。`T3pp31` が author の pull request は、GitHub で自分の pull request を approve できないため `T3pp31` 自身が merge します。
 
 ### この仕組みが保証しないこと
 
@@ -144,8 +144,11 @@ gh label create guardrail-reviewed --description "A human reviewed the items rep
 gh api -X POST repos/T3pp31/AgentRedTeaming/rulesets --input .github/rulesets/main.json
 
 # main の承認ルール: code owner review の必須化（T3pp31 は review 要件だけ bypass 可）
+# ruleset 内の actor_id 37261985 は @T3pp31 です
 gh api -X POST repos/T3pp31/AgentRedTeaming/rulesets --input .github/rulesets/main-review.json
 ```
+
+承認要件は `.github/rulesets/main-review.json` だけで定義します。この ruleset の bypass は `T3pp31` に限られるため、status check など `pull_request` 以外の rule を追加してはいけません。追加すると `T3pp31` がそれらの rule も bypass できるようになります。
 
 加えて、リポジトリの Settings で次を有効にします。
 
