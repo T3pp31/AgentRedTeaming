@@ -87,7 +87,7 @@ E2E テスト（`internal/e2e`）は、設定ファイル・target 定義・auth
 
 ## CI（門番）
 
-`main` への変更は pull request を通し、GitHub Actions の2つの check が両方とも成功した場合だけ merge できるようにします。コードを読まなくても merge の可否を判断できるようにすることが目的です。
+`main` への変更は pull request を通し、`T3pp31` 以外が merge する場合は `T3pp31`（code owner）の approving review を必要とします。あわせて、GitHub Actions の2つの check が両方とも成功した場合だけ merge できるようにします。コードを読まなくても merge の可否を判断できるようにすることが目的です。
 
 | check | 内容 |
 | --- | --- |
