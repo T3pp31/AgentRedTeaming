@@ -58,3 +58,36 @@ ul.plain { margin: 6px 0; padding-left: 20px; }
 .status.cov-finding, .status.cov-blocked { background: #fee2e2; color: var(--ng); }
 .status.queued, .status.authorizing, .status.mapping_attack_surface, .status.verifying_accounts, .status.testing_endpoints,
 .status.sweeping_gaps, .status.verifying_findings, .status.writing_report, .status.resuming { background: #dbeafe; color: #1d4ed8; }
+/* endpoint tree, coverage matrix, findings (design §7.1, §13.1) */
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: #cbd5e1; vertical-align: middle; }
+.dot.cov-finding { background: #dc2626; }
+.dot.cov-blocked { background: #ea580c; }
+.dot.cov-open { background: #eab308; }
+.dot.cov-tested { background: #16a34a; }
+.dot.cov-not_applicable { background: #94a3b8; }
+ul.tree { list-style: none; margin: 0; padding-left: 18px; border-left: 1px dashed var(--line); }
+ul.tree.root { padding-left: 0; border-left: 0; }
+ul.tree-eps { list-style: none; margin: 2px 0 6px; padding-left: 22px; font-size: .88rem; }
+ul.tree-eps li { margin: 2px 0; }
+.tree-node summary { cursor: pointer; padding: 2px 0; }
+.method { display: inline-block; min-width: 54px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; font-weight: 700; }
+.http { display: inline-block; padding: 0 7px; margin-right: 4px; border-radius: 4px; font-size: .78rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #f1f5f9; color: var(--muted); }
+.http.http-2xx { background: #dcfce7; color: var(--ok); }
+.http.http-3xx { background: #dbeafe; color: #1d4ed8; }
+.http.http-4xx { background: #fef3c7; color: var(--warn); }
+.http.http-5xx { background: #fee2e2; color: var(--ng); }
+.legend span { margin-right: 14px; font-size: .88rem; white-space: nowrap; }
+table.matrix td.cell { font-size: .82rem; }
+table.matrix td.cell.cov-finding { background: #fee2e2; }
+table.matrix td.cell.cov-blocked { background: #ffedd5; }
+table.matrix td.cell.cov-open { background: #fef9c3; }
+table.matrix td.cell.cov-tested { background: #dcfce7; }
+table.matrix td.cell.cov-not_applicable { background: #f1f5f9; }
+table.matrix .cnt { white-space: nowrap; }
+.sev { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: .82rem; font-weight: 700; background: #f1f5f9; color: var(--muted); }
+.sev.sev-critical { background: #7f1d1d; color: #fff; }
+.sev.sev-high { background: #fee2e2; color: var(--ng); }
+.sev.sev-medium { background: #ffedd5; color: #c2410c; }
+.sev.sev-low { background: #fef9c3; color: var(--warn); }
+.status.verdict-confirmed { background: #fee2e2; color: var(--ng); }
+.prewrap { white-space: pre-wrap; }

@@ -57,7 +57,7 @@ const (
 
 // pages lists the page templates; each is parsed together with the shared layout.
 var pages = []string{"login.html", "dashboard.html", "target_form.html", "target.html", "manifest_form.html", "audit.html",
-	"llm.html", "scans.html", "scan.html", "scan_confirm.html", "error.html"}
+	"llm.html", "scans.html", "scan.html", "scan_confirm.html", "error.html", "endpoints.html", "finding.html"}
 
 type session struct {
 	csrf    string
@@ -156,7 +156,7 @@ func New(opts Options) (*Server, error) {
 		s.llm = gw
 	}
 	for _, p := range pages {
-		t, err := template.New("layout.html").ParseFS(assets, "templates/layout.html", "templates/"+p)
+		t, err := template.New("layout.html").Funcs(template.FuncMap{"httpClass": httpClass}).ParseFS(assets, "templates/layout.html", "templates/"+p)
 		if err != nil {
 			return nil, fmt.Errorf("web: parse %s: %w", p, err)
 		}
@@ -253,6 +253,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /scans/{id}", s.handleScan)
 	mux.HandleFunc("GET /scans/{id}/confirm/{action}", s.handleScanConfirm)
 	mux.HandleFunc("GET /scans/{id}/files/{file}", s.handleScanDownload)
+	mux.HandleFunc("GET /scans/{id}/endpoints", s.handleScanEndpoints)
+	mux.HandleFunc("GET /scans/{id}/findings/{fid}", s.handleFinding)
+	mux.HandleFunc("GET /scans/{id}/findings/{fid}/evidence/{eid}", s.handleEvidenceDownload)
 	mux.HandleFunc("POST /scans/{id}/{action}", s.handleScanAction)
 	return mux
 }

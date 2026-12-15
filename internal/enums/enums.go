@@ -377,3 +377,13 @@ const (
 
 // AllTestObjectSources lists every valid TestObjectSource.
 var AllTestObjectSources = []TestObjectSource{ObjectFixture, ObjectCreated}
+
+// ParseFindingStatus validates a finding status from operator input.
+func ParseFindingStatus(s string) (FindingStatus, error) {
+	return parse("finding status", s, AllFindingStatuses)
+}
+
+// ParseCoverageStatus validates a coverage status from operator input (for example a filter).
+func ParseCoverageStatus(s string) (CoverageStatus, error) {
+	return parse("coverage status", s, AllCoverageStatuses)
+}

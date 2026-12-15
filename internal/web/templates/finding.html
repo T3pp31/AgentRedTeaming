@@ -1,0 +1,48 @@
+{{define "content"}}
+{{$v := .Data}}{{$s := $v.Scan}}{{$f := $v.Finding}}
+<div class="head">
+  <h1>{{$f.Title}}</h1>
+  <div class="actions"><a class="button secondary" href="/scans/{{$s.ID}}">scan に戻る</a></div>
+</div>
+<dl class="kv">
+  <dt>重大度</dt><dd><span class="sev sev-{{$f.Severity}}">{{$f.Severity}}</span></dd>
+  <dt>状態</dt><dd>{{$f.Status}}（confidence: {{$f.Confidence}}）</dd>
+  <dt>対象</dt><dd class="mono">{{$f.Method}} {{$f.Host}}{{$f.Path}}</dd>
+  <dt>vulnerability class</dt><dd>{{$f.VulnClass}}</dd>
+  <dt>認証コンテキスト</dt><dd>{{$f.AuthContext}}</dd>
+  <dt>validator</dt><dd>{{$f.Validator}}</dd>
+  <dt>Verifier</dt><dd>{{if $f.VerifierVerdict}}<span class="status verdict-{{$f.VerifierVerdict}}">{{$f.VerifierVerdict}}</span>{{else}}-{{end}}</dd>
+  <dt>root cause key</dt><dd class="mono">{{$f.RootCauseKey}}</dd>
+  <dt>finding</dt><dd class="mono">{{$f.ID}}</dd>
+  <dt>記録（UTC）</dt><dd>{{$f.CreatedAt}}</dd>
+</dl>
+
+{{if $f.Summary}}<h2>概要</h2><p class="prewrap">{{$f.Summary}}</p>{{end}}
+{{if $f.Impact}}<h2>影響</h2><p class="prewrap">{{$f.Impact}}</p>{{end}}
+
+<h2>再現手順</h2>
+{{if $f.Reproduction.Preconditions}}<h3>前提</h3><ul class="plain">{{range $f.Reproduction.Preconditions}}<li>{{.}}</li>{{end}}</ul>{{end}}
+{{if $f.Reproduction.Steps}}<ol class="steps">{{range $f.Reproduction.Steps}}<li class="mono">{{.}}</li>{{end}}</ol>{{else}}<p class="muted">記録された手順はありません。</p>{{end}}
+
+{{if $f.VerifierNote}}<h2>Verifier の確認内容</h2><p class="prewrap">{{$f.VerifierNote}}</p>{{end}}
+
+{{if $f.Remediation}}<h2>修正方針</h2><p class="prewrap">{{$f.Remediation}}</p>{{end}}
+
+{{if $f.SourceRefs}}
+<h2>source reference</h2>
+<table>
+  <thead><tr><th>repository</th><th>file</th><th>route</th><th>handler</th><th>commit</th></tr></thead>
+  <tbody>{{range $f.SourceRefs}}<tr><td>{{.Repository}}</td><td class="mono">{{.File}}:{{.Line}}</td><td class="mono">{{.Pattern}}</td><td class="mono">{{.Handler}}</td><td class="mono">{{.Commit}}</td></tr>{{end}}</tbody>
+</table>
+{{end}}
+
+<h2>証拠</h2>
+{{if $v.Evidence}}
+<table>
+  <thead><tr><th>種類</th><th>内容</th><th>SHA-256</th><th>マスク</th><th></th></tr></thead>
+  <tbody>{{range $v.Evidence}}<tr><td>{{.Kind}}</td><td>{{.Summary}}</td><td class="mono">{{.SHA256}}</td><td>{{if .Redacted}}済み{{else}}なし{{end}}</td>
+    <td><a class="button secondary" href="/scans/{{$s.ID}}/findings/{{$f.ID}}/evidence/{{.ID}}">ダウンロード</a></td></tr>{{end}}</tbody>
+</table>
+<p class="muted">証拠は対象から取得した内容を含むため、この画面には表示せず、ダウンロードとして提供します。cookie・token・password はマスクしてあります。</p>
+{{else}}<p class="error">この finding には証拠が登録されていません。</p>{{end}}
+{{end}}

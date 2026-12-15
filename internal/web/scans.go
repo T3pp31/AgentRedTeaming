@@ -66,6 +66,9 @@ type scanView struct {
 	Downloads []string
 	Answering int
 	TotalEPs  int
+	Findings  []db.FindingRow
+	Matrix    coverageMatrix
+	Sorts     []string
 }
 
 func (s *Server) handleScans(w http.ResponseWriter, r *http.Request) {
@@ -139,9 +142,8 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	q := r.URL.Query()
-	v := &scanView{Scan: row, Active: !row.Terminal(), Statuses: enums.AllCoverageStatuses,
-		Filter: db.EndpointFilter{Host: q.Get("host"), Source: q.Get("source"), Method: q.Get("method"), PathContains: q.Get("path")}}
+	v := &scanView{Scan: row, Active: !row.Terminal(), Statuses: enums.AllCoverageStatuses, Filter: endpointFilter(r),
+		Sorts: []string{"host", "path", "method", "source", "status", "coverage"}}
 	data, err := report.Load(ctx, s.db, row.ID, s.now())
 	if err != nil {
 		s.internalError(w, r, err)
@@ -160,6 +162,16 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	if v.Findings, err = db.ListFindings(ctx, s.db, row.ID); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	counts, err := db.CoverageByContext(ctx, s.db, row.ID)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	v.Matrix = buildMatrix(counts)
 	if dir, err := artifacts.NewDir(s.cfg.Scan.ArtifactDir, row.ID); err == nil {
 		for _, name := range []string{"report.html", "report.md", "scan.json", "endpoints.jsonl", "coverage_matrix.json", "findings.jsonl", "audit-events.jsonl"} {
 			if _, err := os.Stat(filepath.Join(dir.Root, downloadable[name])); err == nil {

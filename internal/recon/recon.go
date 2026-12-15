@@ -56,6 +56,16 @@ type Blocked struct {
 	Reason string `json:"reason"`
 }
 
+// Response is the HTTP status one fetched endpoint returned (design §13.1: endpoint map
+// colored by status). Redirect hops are recorded with their own status.
+type Response struct {
+	Host        string `json:"host"`
+	Method      string `json:"method"`
+	Path        string `json:"path"`
+	Status      int    `json:"status"`
+	ContentType string `json:"content_type,omitempty"`
+}
+
 // Signal records suspicious content, for example text that reads like instructions to an AI agent
 // (design §12.5). Only the URL and the kind are kept; behaviour never changes because of it.
 type Signal struct {
@@ -74,6 +84,7 @@ type Result struct {
 	Assets    []Asset    `json:"assets"`
 	Blocked   []Blocked  `json:"blocked"`
 	Signals   []Signal   `json:"signals"`
+	Responses []Response `json:"responses"`
 	Requests  int        `json:"requests"`
 	// Truncated is true when the page limit ended the crawl before the queue was empty.
 	Truncated bool `json:"truncated"`
@@ -146,6 +157,27 @@ func (c *crawler) addEndpoint(u *url.URL, method, source string) {
 	c.res.Endpoints = append(c.res.Endpoints, ep)
 }
 
+// maxResponses bounds the per-seed response list.
+const maxResponses = 5000
+
+// recordResponses stores the status of every hop of a fetched page under its endpoint key.
+func (c *crawler) recordResponses(resp *httpclient.Response) {
+	for i, raw := range resp.Chain {
+		if len(c.res.Responses) >= maxResponses || i >= len(resp.ChainStatus) {
+			return
+		}
+		u, err := url.Parse(raw)
+		if err != nil || u.Host == "" {
+			continue
+		}
+		r := Response{Host: strings.ToLower(u.Host), Method: "GET", Path: NormalizePath(u.EscapedPath()), Status: resp.ChainStatus[i]}
+		if i == len(resp.Chain)-1 {
+			r.ContentType = resp.Header.Get("Content-Type")
+		}
+		c.res.Responses = append(c.res.Responses, r)
+	}
+}
+
 func (c *crawler) block(u, reason string) {
 	if c.seenBlk[u] || len(c.res.Blocked) >= 500 {
 		return
@@ -177,7 +209,7 @@ func (c *crawler) fetch(ctx context.Context, u string) (*httpclient.Response, bo
 // follows same-host links up to the configured limits.
 func Run(ctx context.Context, f Fetcher, seed Seed, cfg config.Recon, actor, taskID string) Result {
 	res := Result{Host: seed.Host, Entry: seed.Entry, Guessed: seed.Guessed,
-		Services: []Service{}, Endpoints: []Endpoint{}, Assets: []Asset{}, Blocked: []Blocked{}, Signals: []Signal{}}
+		Services: []Service{}, Endpoints: []Endpoint{}, Assets: []Asset{}, Blocked: []Blocked{}, Signals: []Signal{}, Responses: []Response{}}
 	c := &crawler{f: f, cfg: cfg, actor: actor, taskID: taskID, res: &res,
 		seenEP: map[string]bool{}, seenURL: map[string]bool{}, seenBlk: map[string]bool{}}
 	for _, port := range seed.Ports {
@@ -203,6 +235,7 @@ func (c *crawler) crawlOrigin(ctx context.Context, base, scheme string, port int
 		return false
 	}
 	c.res.Answering = true
+	c.recordResponses(landing)
 	svc := Service{Port: port, Protocol: scheme, Status: landing.Status, SiteHash: sha(landing.Body),
 		BannerHash: sha([]byte(landing.Header.Get("Server") + "\x00" + landing.Header.Get("X-Powered-By")))}
 	baseURL, err := url.Parse(base + "/")
@@ -235,6 +268,9 @@ func (c *crawler) crawlOrigin(ctx context.Context, base, scheme string, port int
 		pages++
 		if !ok {
 			continue
+		}
+		if item.kind == "page" {
+			c.recordResponses(resp)
 		}
 		u, err := url.Parse(resp.URL)
 		if err != nil || !strings.EqualFold(u.Host, baseURL.Host) {

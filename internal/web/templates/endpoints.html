@@ -1,0 +1,57 @@
+{{define "node"}}
+<li class="tree-node">
+  <details open>
+    <summary><span class="dot cov-{{if .Coverage}}{{.Coverage}}{{else}}none{{end}}"></span><span class="mono">{{.Segment}}</span> <span class="muted">({{.Count}})</span></summary>
+    {{if .Endpoints}}<ul class="tree-eps">
+      {{range .Endpoints}}<li>
+        <span class="method">{{.Method}}</span>
+        {{if .Coverage}}<span class="status cov-{{.Coverage}}">{{.Coverage}}</span>{{end}}
+        {{range .Contexts}}<span class="http http-{{.HTTPClass}}" title="{{.Context}}">{{.Context}}: {{.Status}}</span>{{else}}<span class="http http-none">未取得</span>{{end}}
+        <span class="muted">{{.Source}}</span>
+      </li>{{end}}
+    </ul>{{end}}
+    {{if .Children}}<ul class="tree">{{range .Children}}{{template "node" .}}{{end}}</ul>{{end}}
+  </details>
+</li>
+{{end}}
+
+{{define "content"}}
+{{$v := .Data}}{{$s := $v.Scan}}
+<div class="head">
+  <h1>endpoint map</h1>
+  <div class="actions"><a class="button secondary" href="/scans/{{$s.ID}}">scan に戻る</a></div>
+</div>
+<p class="muted">scan <span class="mono">{{$s.ID}}</span>（{{$s.TargetName}}、{{$s.Mode}}）。ホストと path の階層で表示します。</p>
+
+<div class="legend card">
+  <strong>色の意味</strong>
+  <span><span class="dot cov-finding"></span>finding（検証済みの問題あり）</span>
+  <span><span class="dot cov-blocked"></span>blocked（除外・scope 外などで調査しない）</span>
+  <span><span class="dot cov-open"></span>open（未検査）</span>
+  <span><span class="dot cov-tested"></span>tested（検査済み・問題なし）</span>
+  <span><span class="dot cov-not_applicable"></span>not_applicable（対象外）</span>
+  <br>
+  <span><span class="http http-2xx">2xx</span> <span class="http http-3xx">3xx</span> <span class="http http-4xx">4xx</span> <span class="http http-5xx">5xx</span> 取得時の HTTP status（認証コンテキストごと）</span>
+  <span><span class="http http-none">未取得</span> link・form・script などで見つけただけで、取得していない</span>
+  <p class="muted">ノードの色は、その配下で最も注意が必要な状態です。</p>
+</div>
+
+<form method="get" action="/scans/{{$s.ID}}/endpoints" class="card">
+  <table class="rows">
+    <thead><tr><th>ホスト</th><th>method</th><th>path に含む文字</th><th>状態</th><th></th></tr></thead>
+    <tbody><tr>
+      <td><input type="text" name="host" value="{{$v.Filter.Host}}"></td>
+      <td><input type="text" name="method" value="{{$v.Filter.Method}}"></td>
+      <td><input type="text" name="path" value="{{$v.Filter.PathContains}}"></td>
+      <td><select name="coverage"><option value="">すべて</option>{{range $v.Statuses}}<option value="{{.}}"{{if eq . $v.Filter.Coverage}} selected{{end}}>{{.}}</option>{{end}}</select></td>
+      <td><button type="submit" class="secondary">絞り込む</button></td>
+    </tr></tbody>
+  </table>
+</form>
+
+{{range $v.Trees}}
+<h2 class="mono">{{.Host}}</h2>
+<ul class="tree root">{{template "node" .Root}}</ul>
+{{else}}<p class="empty">該当する endpoint はありません。</p>{{end}}
+{{if $v.Truncated}}<p class="muted">表示は 2000 件までです。条件で絞り込んでください。</p>{{end}}
+{{end}}

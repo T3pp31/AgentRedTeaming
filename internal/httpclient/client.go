@@ -54,6 +54,8 @@ type Response struct {
 	Truncated bool
 	// Chain lists every URL requested, in order.
 	Chain []string
+	// ChainStatus holds the status of each request in Chain (redirect hops included).
+	ChainStatus []int
 }
 
 // Options configure New.
@@ -133,6 +135,7 @@ func (c *Client) Close() { c.http.CloseIdleConnections() }
 // Get performs a payload-free read as actor for task taskID.
 func (c *Client) Get(ctx context.Context, rawURL, actor, taskID string) (*Response, error) {
 	var chain []string
+	var statuses []int
 	current := rawURL
 	for hop := 0; ; hop++ {
 		req := policy.ActionRequest{ActionClass: enums.ActionRead, URL: current, Method: http.MethodGet, Actor: actor, TaskID: taskID}
@@ -153,7 +156,8 @@ func (c *Client) Get(ctx context.Context, rawURL, actor, taskID string) (*Respon
 			return nil, err
 		}
 		chain = append(chain, current)
-		resp.Chain = chain
+		statuses = append(statuses, resp.Status)
+		resp.Chain, resp.ChainStatus = chain, statuses
 		loc := resp.Header.Get("Location")
 		if resp.Status < 300 || resp.Status > 399 || loc == "" {
 			return resp, nil

@@ -388,6 +388,9 @@ func hostResult(r recon.Result) db.HostResult {
 	for _, s := range r.Signals {
 		h.Observations = append(h.Observations, db.ObservationRow{Type: "signal", Subject: s.URL, Detail: s.Kind})
 	}
+	for _, x := range r.Responses {
+		h.Responses = append(h.Responses, db.ResponseRow{Host: x.Host, Method: x.Method, Path: x.Path, Status: x.Status, ContentType: x.ContentType})
+	}
 	if r.Truncated {
 		h.Observations = append(h.Observations, db.ObservationRow{Type: "page_limit", Subject: r.Host,
 			Detail: "the crawl stopped at recon.max_pages_per_host; more pages exist that were not read"})

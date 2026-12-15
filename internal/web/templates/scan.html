@@ -33,9 +33,18 @@
   <dt>調査したホスト</dt><dd>{{len $v.Hosts}}（応答あり {{$v.Answering}}）</dd>
   <dt>サービス</dt><dd>{{len $v.Services}}</dd>
   <dt>endpoint</dt><dd>{{$v.TotalEPs}}</dd>
-  <dt>確認済みの finding</dt><dd>0</dd>
+  <dt>確認済みの finding</dt><dd>{{len $v.Findings}}</dd>
 </dl>
 {{if eq (print $s.Mode) "enumeration_only"}}<p class="warnbox">この scan は attack surface の把握だけを行い、脆弱性の検証は行いません。finding が 0 件であることは、脆弱性が存在しないことを意味しません。</p>{{end}}
+
+{{if $v.Findings}}
+<h2>finding</h2>
+<table>
+  <thead><tr><th>重大度</th><th>タイトル</th><th>対象</th><th>認証コンテキスト</th><th>状態</th></tr></thead>
+  <tbody>{{range $v.Findings}}<tr><td><span class="sev sev-{{.Severity}}">{{.Severity}}</span></td><td><a href="/scans/{{$s.ID}}/findings/{{.ID}}">{{.Title}}</a></td>
+    <td class="mono">{{.Method}} {{.Host}}{{.Path}}</td><td>{{.AuthContext}}</td><td>{{.Status}}</td></tr>{{end}}</tbody>
+</table>
+{{end}}
 
 {{if $v.Downloads}}
 <h2>レポートと出力ファイル</h2>
@@ -53,23 +62,28 @@
 </table>
 
 <h2>endpoint map</h2>
+<p><a class="button secondary" href="/scans/{{$s.ID}}/endpoints">ツリー表示（状態で色分け）</a></p>
 <form method="get" action="/scans/{{$s.ID}}" class="card">
   <table class="rows">
-    <thead><tr><th>ホスト</th><th>method</th><th>検出元</th><th>path に含む文字</th><th></th></tr></thead>
+    <thead><tr><th>ホスト</th><th>method</th><th>検出元</th><th>path に含む文字</th><th>状態</th><th>並び順</th><th></th></tr></thead>
     <tbody><tr>
       <td><input type="text" name="host" value="{{$v.Filter.Host}}"></td>
       <td><input type="text" name="method" value="{{$v.Filter.Method}}"></td>
       <td><input type="text" name="source" value="{{$v.Filter.Source}}" placeholder="html_link, js, robots ..."></td>
       <td><input type="text" name="path" value="{{$v.Filter.PathContains}}"></td>
+      <td><select name="coverage"><option value="">すべて</option>{{range $v.Statuses}}<option value="{{.}}"{{if eq . $v.Filter.Coverage}} selected{{end}}>{{.}}</option>{{end}}</select></td>
+      <td><select name="sort">{{range $v.Sorts}}<option value="{{.}}"{{if eq . $v.Filter.Sort}} selected{{end}}>{{.}}</option>{{end}}</select></td>
       <td><button type="submit" class="secondary">絞り込む</button></td>
     </tr></tbody>
   </table>
 </form>
 <table>
-  <thead><tr><th>ホスト</th><th>method</th><th>path</th><th>検出元</th></tr></thead>
+  <thead><tr><th>ホスト</th><th>method</th><th>path</th><th>検出元</th><th>HTTP</th><th>状態</th></tr></thead>
   <tbody>
-    {{range $v.Endpoints}}<tr><td class="mono">{{.Host}}</td><td>{{.Method}}</td><td class="mono">{{.Path}}</td><td>{{.Source}}</td></tr>
-    {{else}}<tr><td colspan="4">該当する endpoint はありません。</td></tr>{{end}}
+    {{range $v.Endpoints}}<tr><td class="mono">{{.Host}}</td><td>{{.Method}}</td><td class="mono">{{.Path}}</td><td>{{.Source}}</td>
+      <td>{{if .Status}}<span class="http http-{{httpClass .Status}}">{{.Status}}</span>{{else}}<span class="http http-none">未取得</span>{{end}}</td>
+      <td>{{if .Coverage}}<span class="status cov-{{.Coverage}}">{{.Coverage}}</span>{{end}}</td></tr>
+    {{else}}<tr><td colspan="6">該当する endpoint はありません。</td></tr>{{end}}
   </tbody>
 </table>
 {{if $v.Truncated}}<p class="muted">表示は 2000 件までです。条件で絞り込むか、endpoints.jsonl を参照してください。</p>{{end}}
@@ -82,7 +96,14 @@
     {{else}}<tr><td colspan="7">coverage は scan の完了時に作成されます。</td></tr>{{end}}
   </tbody>
 </table>
-<p class="muted">open は未テストです。認証コンテキストは unauthenticated のみです。</p>
+{{if $v.Matrix.Rows}}
+<h3>coverage matrix（vulnerability class × 認証コンテキスト）</h3>
+<table class="matrix">
+  <thead><tr><th>vulnerability class</th>{{range $v.Matrix.Contexts}}<th>{{.}}</th>{{end}}</tr></thead>
+  <tbody>{{range $v.Matrix.Rows}}<tr><td>{{.Class}}</td>{{range .Cells}}<td class="cell cov-{{if .Dominant}}{{.Dominant}}{{else}}none{{end}}">{{range $st, $n := .Counts}}<span class="cnt">{{$st}} {{$n}}</span> {{end}}</td>{{end}}</tr>{{end}}</tbody>
+</table>
+<p class="muted">セルの色は、そのセルで最も注意が必要な状態です（finding → blocked → open → tested → not_applicable）。open は未検査です。</p>
+{{end}}
 
 <h2>調査できなかった範囲</h2>
 {{if or $v.Gaps $v.Blocked}}

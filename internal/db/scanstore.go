@@ -192,6 +192,12 @@ type EndpointRow struct {
 	Path      string
 	Source    string
 	FirstSeen string
+	// Status is the HTTP status the unauthenticated crawl received (0: not fetched, only seen in a
+	// link, form, script or robots.txt).
+	Status int
+	// Coverage is the most important status among the endpoint's coverage cells (finding, then
+	// blocked, open, tested, not_applicable); empty before coverage exists.
+	Coverage enums.CoverageStatus
 }
 
 // AssetRow is one fetched web asset.
@@ -216,6 +222,19 @@ type HostResult struct {
 	Endpoints    []EndpointRow
 	Assets       []AssetRow
 	Observations []ObservationRow
+	// Responses are the HTTP statuses received for fetched endpoints, recorded under AuthContext
+	// ("unauthenticated" when empty).
+	Responses   []ResponseRow
+	AuthContext string
+}
+
+// ResponseRow is the response one fetched endpoint returned.
+type ResponseRow struct {
+	Host        string
+	Method      string
+	Path        string
+	Status      int
+	ContentType string
 }
 
 // SaveHostResult stores one host's recon result in a single transaction. Text that came from the
@@ -250,6 +269,20 @@ func SaveHostResult(ctx context.Context, conn *sql.DB, scanID, taskID string, h 
 			ON CONFLICT (scan_id, url_host, method, normalized_path) DO NOTHING`,
 			scanID, hostID, e.Host, e.Method, e.Path, e.Source, stamp); err != nil {
 			return fmt.Errorf("insert endpoint: %w", err)
+		}
+	}
+	authCtx := h.AuthContext
+	if authCtx == "" {
+		authCtx = UnauthenticatedContext
+	}
+	for _, r := range h.Responses {
+		// The worst status wins when several URLs normalize to one endpoint (/items/1, /items/12).
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO endpoint_responses (endpoint_id, auth_context, status, content_type)
+			SELECT id, ?, ?, ? FROM endpoints WHERE scan_id = ? AND url_host = ? AND method = ? AND normalized_path = ?
+			ON CONFLICT (endpoint_id, auth_context) DO UPDATE SET status = max(status, excluded.status)`,
+			authCtx, r.Status, r.ContentType, scanID, r.Host, r.Method, r.Path); err != nil {
+			return fmt.Errorf("insert endpoint response: %w", err)
 		}
 	}
 	for _, a := range h.Assets {
@@ -312,6 +345,9 @@ func ListServices(ctx context.Context, conn *sql.DB, scanID string) ([]ServiceRo
 		}, scanID)
 }
 
+// UnauthenticatedContext is the auth context of requests sent without a test account.
+const UnauthenticatedContext = "unauthenticated"
+
 // EndpointFilter narrows ListEndpoints. Empty fields do not filter.
 type EndpointFilter struct {
 	Host   string
@@ -319,18 +355,82 @@ type EndpointFilter struct {
 	Method string
 	// PathContains matches a substring of the normalized path.
 	PathContains string
+	// Coverage keeps endpoints whose aggregated coverage status equals it.
+	Coverage enums.CoverageStatus
+	// Sort is one of EndpointSorts; anything else uses the default order (host, path, method).
+	Sort string
 }
 
-// ListEndpoints returns the endpoint map of a scan.
+// EndpointSorts are the accepted sort keys and their ORDER BY clauses. Only these fixed strings
+// ever reach the query: the key from the request selects a clause, it is never interpolated.
+var EndpointSorts = map[string]string{
+	"host":     "url_host, normalized_path, method",
+	"path":     "normalized_path, url_host, method",
+	"method":   "method, url_host, normalized_path",
+	"source":   "source, url_host, normalized_path, method",
+	"status":   "http_status DESC, url_host, normalized_path, method",
+	"coverage": covRank + ", url_host, normalized_path, method",
+}
+
+// coverageAggregate ranks an endpoint's cells: the most important status is shown for the endpoint.
+const coverageAggregate = `(SELECT CASE
+	  WHEN sum(c.status = 'finding') > 0 THEN 'finding'
+	  WHEN sum(c.status = 'blocked') > 0 THEN 'blocked'
+	  WHEN sum(c.status = 'open') > 0 THEN 'open'
+	  WHEN sum(c.status = 'tested') > 0 THEN 'tested'
+	  WHEN count(*) > 0 THEN 'not_applicable'
+	  ELSE '' END FROM coverage_cells c WHERE c.endpoint_id = e.id)`
+
+// covRank orders aggregated coverage statuses for sorting (most important first).
+const covRank = `CASE cov WHEN 'finding' THEN 0 WHEN 'blocked' THEN 1 WHEN 'open' THEN 2 WHEN 'tested' THEN 3 WHEN 'not_applicable' THEN 4 ELSE 5 END`
+
+// ListEndpoints returns the endpoint map of a scan with each endpoint's unauthenticated response
+// status and aggregated coverage status.
 func ListEndpoints(ctx context.Context, conn *sql.DB, scanID string, f EndpointFilter, limit int) ([]EndpointRow, error) {
+	order, ok := EndpointSorts[f.Sort]
+	if !ok {
+		order = EndpointSorts["host"]
+	}
 	return queryRows(ctx, conn, `
-		SELECT id, url_host, method, normalized_path, source, first_seen FROM endpoints
-		WHERE scan_id = ? AND (? = '' OR url_host = ?) AND (? = '' OR source = ?) AND (? = '' OR method = ?)
-		  AND (? = '' OR instr(normalized_path, ?) > 0)
-		ORDER BY url_host, normalized_path, method LIMIT ?`,
+		SELECT id, url_host, method, normalized_path, source, first_seen, http_status, cov FROM (
+		  SELECT e.id, e.url_host, e.method, e.normalized_path, e.source, e.first_seen, coalesce(r.status, 0) AS http_status,
+		         `+coverageAggregate+` AS cov
+		  FROM endpoints e LEFT JOIN endpoint_responses r ON r.endpoint_id = e.id AND r.auth_context = 'unauthenticated'
+		  WHERE e.scan_id = ?)
+		WHERE (? = '' OR url_host = ?) AND (? = '' OR source = ?) AND (? = '' OR method = ?)
+		  AND (? = '' OR instr(normalized_path, ?) > 0) AND (? = '' OR cov = ?)
+		ORDER BY `+order+` LIMIT ?`,
 		func(r *sql.Rows, e *EndpointRow) error {
-			return r.Scan(&e.ID, &e.Host, &e.Method, &e.Path, &e.Source, &e.FirstSeen)
-		}, scanID, f.Host, f.Host, f.Source, f.Source, f.Method, f.Method, f.PathContains, f.PathContains, limit)
+			var cov string
+			err := r.Scan(&e.ID, &e.Host, &e.Method, &e.Path, &e.Source, &e.FirstSeen, &e.Status, &cov)
+			e.Coverage = enums.CoverageStatus(cov)
+			return err
+		}, scanID, f.Host, f.Host, f.Source, f.Source, f.Method, f.Method, f.PathContains, f.PathContains,
+		string(f.Coverage), string(f.Coverage), limit)
+}
+
+// EndpointResponses returns, per endpoint id, the HTTP status received in each auth context.
+func EndpointResponses(ctx context.Context, conn *sql.DB, scanID string) (map[int64]map[string]int, error) {
+	type row struct {
+		id     int64
+		ctx    string
+		status int
+	}
+	rows, err := queryRows(ctx, conn, `
+		SELECT r.endpoint_id, r.auth_context, r.status FROM endpoint_responses r JOIN endpoints e ON e.id = r.endpoint_id
+		WHERE e.scan_id = ?`,
+		func(r *sql.Rows, v *row) error { return r.Scan(&v.id, &v.ctx, &v.status) }, scanID)
+	if err != nil {
+		return nil, err
+	}
+	out := map[int64]map[string]int{}
+	for _, v := range rows {
+		if out[v.id] == nil {
+			out[v.id] = map[string]int{}
+		}
+		out[v.id][v.ctx] = v.status
+	}
+	return out, nil
 }
 
 // ListAssets returns the web assets fetched by a scan.
@@ -425,6 +525,28 @@ func CoverageSummary(ctx context.Context, conn *sql.DB, scanID string) ([]Covera
 		func(r *sql.Rows, c *CoverageCount) error {
 			var status string
 			err := r.Scan(&c.VulnClass, &status, &c.Count)
+			c.Status = enums.CoverageStatus(status)
+			return err
+		}, scanID)
+}
+
+// ContextCount is the number of cells per vulnerability class, auth context and status.
+type ContextCount struct {
+	VulnClass   string
+	AuthContext string
+	Status      enums.CoverageStatus
+	Count       int
+}
+
+// CoverageByContext returns cell counts per vulnerability class, auth context and status: the
+// coverage matrix of design §13.1 ("vulnerability class × auth context").
+func CoverageByContext(ctx context.Context, conn *sql.DB, scanID string) ([]ContextCount, error) {
+	return queryRows(ctx, conn, `
+		SELECT vuln_class, auth_context, status, count(*) FROM coverage_cells WHERE scan_id = ?
+		GROUP BY vuln_class, auth_context, status ORDER BY vuln_class, auth_context, status`,
+		func(r *sql.Rows, c *ContextCount) error {
+			var status string
+			err := r.Scan(&c.VulnClass, &c.AuthContext, &status, &c.Count)
 			c.Status = enums.CoverageStatus(status)
 			return err
 		}, scanID)
