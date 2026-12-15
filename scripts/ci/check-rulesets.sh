@@ -48,10 +48,20 @@ check_tree() {
   ' "$review" >/dev/null || { fail "main-review.json must require fresh owner review and limit the owner bypass to pull request reviews"; return 1; }
 
   awk '
-    NF && $1 !~ /^#/ {
-      count++
-      if ($1 != "*" || $2 != "@T3pp31" || NF != 2) {
-        bad = 1
+    {
+      fields = 0
+      for (i = 1; i <= NF; i++) {
+        if ($i ~ /^#/) {
+          break
+        }
+        fields++
+        field[fields] = $i
+      }
+      if (fields > 0) {
+        count++
+        if (fields != 2 || field[1] != "*" || field[2] != "@T3pp31") {
+          bad = 1
+        }
       }
     }
     END { exit !(count == 1 && !bad) }
@@ -71,6 +81,15 @@ assert_invalid() {
   local name="$2"
   if check_tree "$fixture" >/dev/null 2>&1; then
     echo "ruleset check self-test: $name unexpectedly passed" >&2
+    exit 1
+  fi
+}
+
+assert_valid() {
+  local fixture="$1"
+  local name="$2"
+  if ! check_tree "$fixture" >/dev/null 2>&1; then
+    echo "ruleset check self-test: $name unexpectedly failed" >&2
     exit 1
   fi
 }
@@ -111,5 +130,9 @@ assert_invalid "$tmp/main-bypass" "bypass actor in main ruleset"
 copy_fixture "$tmp/concatenated-json"
 printf '\n{}\n' >>"$tmp/concatenated-json/.github/rulesets/main-review.json"
 assert_invalid "$tmp/concatenated-json" "concatenated JSON objects"
+
+copy_fixture "$tmp/inline-codeowners-comment"
+printf '* @T3pp31 # repository owner\n' >"$tmp/inline-codeowners-comment/.github/CODEOWNERS"
+assert_valid "$tmp/inline-codeowners-comment" "inline CODEOWNERS comment"
 
 echo "ruleset check: ok"
