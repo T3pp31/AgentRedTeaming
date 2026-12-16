@@ -25,6 +25,13 @@ const (
 	attackMapNodeGap    = 12
 	attackMapServiceGap = 18
 	attackMapGroupGap   = 34
+
+	attackMapTextX           = 12
+	attackMapTitleY          = 20
+	attackMapDividerY        = 28
+	attackMapRowStartY       = 47
+	attackMapRowStepY        = 17
+	attackMapTooltipMaxRunes = 500
 )
 
 // attackMapRow is one attribute line in an ER-style node. Y is precomputed because CSP forbids
@@ -40,6 +47,9 @@ type attackMapNode struct {
 	FullText string
 	X, Y     int
 	W, H     int
+	TextX    int
+	TitleY   int
+	DividerY int
 	Rows     []attackMapRow
 }
 
@@ -59,11 +69,12 @@ type attackMapGraph struct {
 }
 
 type attackMapServiceGroup struct {
-	service    db.ServiceRow
-	hasService bool
-	synthetic  string
-	port       string
-	endpoints  []db.EndpointRow
+	service       db.ServiceRow
+	hasService    bool
+	synthetic     string
+	port          string
+	endpoints     []db.EndpointRow
+	endpointTotal int
 }
 
 type attackMapHostGroup struct {
@@ -73,7 +84,7 @@ type attackMapHostGroup struct {
 	services map[string]*attackMapServiceGroup
 }
 
-func attackMapNodeHeight(rows int) int { return 43 + rows*17 }
+func attackMapNodeHeight(rows int) int { return attackMapDividerY + 15 + rows*attackMapRowStepY }
 
 func cleanMapText(s string) string {
 	return strings.Map(func(r rune) rune {
@@ -95,13 +106,13 @@ func clipMapText(s string, maxRunes int) string {
 
 func newAttackMapNode(kind, title string, x, y, w int, rows []string, titleChars, rowChars int) attackMapNode {
 	n := attackMapNode{Kind: kind, Title: clipMapText(title, titleChars), X: x, Y: y, W: w,
-		H: attackMapNodeHeight(len(rows))}
+		H: attackMapNodeHeight(len(rows)), TextX: attackMapTextX, TitleY: attackMapTitleY, DividerY: attackMapDividerY}
 	full := []string{cleanMapText(title)}
 	for i, row := range rows {
-		n.Rows = append(n.Rows, attackMapRow{Y: 47 + i*17, Text: clipMapText(row, rowChars)})
+		n.Rows = append(n.Rows, attackMapRow{Y: attackMapRowStartY + i*attackMapRowStepY, Text: clipMapText(row, rowChars)})
 		full = append(full, cleanMapText(row))
 	}
-	n.FullText = strings.Join(full, "\n")
+	n.FullText = clipMapText(strings.Join(full, "\n"), attackMapTooltipMaxRunes)
 	return n
 }
 
@@ -205,6 +216,7 @@ func groupAttackMapData(hosts []db.HostRow, services []db.ServiceRow, endpoints 
 	out := make([]*attackMapHostGroup, 0, len(groups))
 	for _, g := range groups {
 		for _, sg := range g.services {
+			sg.endpointTotal = len(sg.endpoints)
 			sort.SliceStable(sg.endpoints, func(i, j int) bool {
 				a, b := sg.endpoints[i], sg.endpoints[j]
 				if a.Path != b.Path {
@@ -242,14 +254,65 @@ func sortedAttackMapServices(g *attackMapHostGroup) []*attackMapServiceGroup {
 		if out[i].synthetic != out[j].synthetic {
 			return out[i].synthetic < out[j].synthetic
 		}
-		return len(out[i].endpoints) > len(out[j].endpoints)
+		if len(out[i].endpoints) != len(out[j].endpoints) {
+			return len(out[i].endpoints) > len(out[j].endpoints)
+		}
+		return out[i].port < out[j].port
 	})
 	return out
 }
 
+func attackMapEndpointCountText(shown, total int) string {
+	if shown != total {
+		return fmt.Sprintf("endpoint: %d/%d", shown, total)
+	}
+	return fmt.Sprintf("endpoint: %d", total)
+}
+
+// truncateAttackMapEndpoints bounds rendered endpoint nodes while keeping full endpoint counts.
+// Inventory services stay visible even without endpoints; referenced services and hosts that have
+// no rendered endpoint left are pruned so the cap still bounds attacker-influenced graph growth.
+func truncateAttackMapEndpoints(groups []*attackMapHostGroup, maxEndpoints int) (out []*attackMapHostGroup, shown int, truncated bool) {
+	total := 0
+	for _, hg := range groups {
+		for _, sg := range hg.services {
+			total += len(sg.endpoints)
+		}
+	}
+	if maxEndpoints <= 0 || total <= maxEndpoints {
+		return groups, total, false
+	}
+	remaining := maxEndpoints
+	for _, hg := range groups {
+		for _, sg := range sortedAttackMapServices(hg) {
+			if remaining == 0 {
+				sg.endpoints = nil
+				continue
+			}
+			if len(sg.endpoints) > remaining {
+				sg.endpoints = sg.endpoints[:remaining]
+			}
+			shown += len(sg.endpoints)
+			remaining -= len(sg.endpoints)
+		}
+		for key, sg := range hg.services {
+			if !sg.hasService && len(sg.endpoints) == 0 {
+				delete(hg.services, key)
+			}
+		}
+	}
+	kept := make([]*attackMapHostGroup, 0, len(groups))
+	for _, hg := range groups {
+		if hg.known || len(hg.services) > 0 {
+			kept = append(kept, hg)
+		}
+	}
+	return kept, shown, true
+}
+
 func attackMapServiceTitle(g *attackMapHostGroup, sg *attackMapServiceGroup) string {
 	if sg.hasService {
-		return net.JoinHostPort(sg.service.Host, strconv.Itoa(sg.service.Port))
+		return net.JoinHostPort(g.name, strconv.Itoa(sg.service.Port))
 	}
 	if sg.port != "" {
 		return fmt.Sprintf("%s (%s)", net.JoinHostPort(g.name, sg.port), sg.synthetic)
@@ -267,8 +330,10 @@ func attackMapLayout(groups []*attackMapHostGroup, endpointTotal, endpointShown 
 		serviceCenters := []int{}
 		services := sortedAttackMapServices(hg)
 		endpointCount := 0
+		endpointShownCount := 0
 		for _, sg := range services {
-			endpointCount += len(sg.endpoints)
+			endpointCount += sg.endpointTotal
+			endpointShownCount += len(sg.endpoints)
 			var serviceRows []string
 			if sg.hasService {
 				serviceRows = append(serviceRows,
@@ -277,7 +342,7 @@ func attackMapLayout(groups []*attackMapHostGroup, endpointTotal, endpointShown 
 			} else {
 				serviceRows = append(serviceRows, sg.synthetic)
 			}
-			serviceRows = append(serviceRows, fmt.Sprintf("endpoint: %d", len(sg.endpoints)))
+			serviceRows = append(serviceRows, attackMapEndpointCountText(len(sg.endpoints), sg.endpointTotal))
 			serviceH := attackMapNodeHeight(len(serviceRows))
 			endpointCenters := []int{}
 			for _, ep := range sg.endpoints {
@@ -321,7 +386,7 @@ func attackMapLayout(groups []*attackMapHostGroup, endpointTotal, endpointShown 
 				kind = "referenced"
 			}
 		}
-		hostRows := []string{"kind: " + kind, fmt.Sprintf("service: %d", len(services)), fmt.Sprintf("endpoint: %d", endpointCount)}
+		hostRows := []string{"kind: " + kind, fmt.Sprintf("service: %d", len(services)), attackMapEndpointCountText(endpointShownCount, endpointCount)}
 		hostH := attackMapNodeHeight(len(hostRows))
 		// Keep every parent entity visible in the first viewport; edges fan downward to their children.
 		hostY := groupTop
@@ -341,12 +406,7 @@ func attackMapLayout(groups []*attackMapHostGroup, endpointTotal, endpointShown 
 // buildAttackMap lays out hosts, services, and endpoints as an ER-style graph. It only rearranges
 // data already stored by recon; no target-derived value is interpreted as markup or executable code.
 func buildAttackMap(hosts []db.HostRow, services []db.ServiceRow, endpoints []db.EndpointRow, maxEndpoints int) attackMapGraph {
-	shown := endpoints
-	truncated := false
-	if maxEndpoints > 0 && len(shown) > maxEndpoints {
-		shown = shown[:maxEndpoints]
-		truncated = true
-	}
-	groups := groupAttackMapData(hosts, services, shown)
-	return attackMapLayout(groups, len(endpoints), len(shown), truncated)
+	groups := groupAttackMapData(hosts, services, endpoints)
+	groups, shown, truncated := truncateAttackMapEndpoints(groups, maxEndpoints)
+	return attackMapLayout(groups, len(endpoints), shown, truncated)
 }

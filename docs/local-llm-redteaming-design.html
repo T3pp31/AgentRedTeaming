@@ -661,7 +661,7 @@
       </p>
       <ul>
         <li>GUIなしでもCLIからscanを起動できるが、レビュー完了にはGUI上での endpoint map / coverage / finding確認を必須とする</li>
-        <li>endpoint mapは少なくとも table / tree / filter / status別色分けに加え、host・service・endpointの関係をER図風に確認できる graph 表示を提供する</li>
+        <li>endpoint mapは少なくとも table / tree / filter / status別色分けに加え、host・service・endpointの関係をER図風に確認できる graph 表示を提供する。graph の endpoint ノード数には上限を設け、切り詰めた場合は host / service 側に表示件数と総件数を併記する</li>
         <li>coverage matrixは vulnerability class × auth context の状態をGUIで追跡できるようにする</li>
         <li>pause / resume / stop はGUI上で明示確認のうえ実行し、全操作をaudit eventに記録する</li>
         <li>GUIはローカル専用とし、既定で外部からアクセスできない bind 設定にする</li>

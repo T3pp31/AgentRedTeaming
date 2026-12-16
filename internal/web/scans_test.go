@@ -29,7 +29,7 @@ type scanEnv struct {
 }
 
 // newScanEnv wires the UI to a real orchestrator and a lab application on 127.0.0.1.
-func newScanEnv(t *testing.T, rps float64, embedded bool) *scanEnv {
+func newScanEnv(t *testing.T, rps float64, embedded bool, mutate ...func(*config.Config)) *scanEnv {
 	t.Helper()
 	se := &scanEnv{}
 	lab := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -52,6 +52,9 @@ func newScanEnv(t *testing.T, rps float64, embedded bool) *scanEnv {
 	cfg.Egress.MaxConnectionsPerSecond = 1000
 	cfg.Scan.ArtifactDir = filepath.Join(dir, "artifacts")
 	cfg.Scan.GlobalRateLimitRPS, cfg.Scan.PerHostRateLimitRPS = rps, rps
+	for _, m := range mutate {
+		m(&cfg)
+	}
 	conn, err := db.Init(filepath.Join(dir, "ui.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -123,7 +126,7 @@ func (se *scanEnv) wait(id string, states ...enums.ScanState) db.ScanRow {
 }
 
 func TestScanFromTheUI(t *testing.T) {
-	se := newScanEnv(t, 50, true)
+	se := newScanEnv(t, 50, true, func(c *config.Config) { c.UI.AttackMapMaxEndpoints = 4 })
 
 	// Without a manifest the start is refused and nothing is sent.
 	w := se.post("/targets/lab/scans", url.Values{"mode": {"enumeration_only"}})
@@ -169,7 +172,13 @@ func TestScanFromTheUI(t *testing.T) {
 	mapHTML := mapPage.Body.String()
 	mustContain(t, mapHTML, "attack surface map", `<svg class="attack-map"`, `class="attack-map-node host"`,
 		`class="attack-map-node service"`, `class="attack-map-node endpoint"`, "GET /a", "source: html_link",
-		"&lt;img src=x onerror=alert(1)&gt;")
+		"&lt;img src=x onerror=alert(1)&gt;", "endpoint ノードは", "件中 4 件だけを表示しています")
+	if got := strings.Count(mapHTML, `class="attack-map-node endpoint"`); got != 4 {
+		t.Errorf("endpoint nodes must respect attack_map_max_endpoints: %d", got)
+	}
+	if got := strings.Count(mapHTML, `<path class="attack-map-edge" d="M `); got != 5 {
+		t.Errorf("one host/service edge and four service/endpoint edges expected, got %d", got)
+	}
 	if strings.Contains(mapHTML, "<img src=x") || strings.Contains(mapHTML, "<script") {
 		t.Fatal("target-derived content must stay escaped and no inline script is allowed")
 	}

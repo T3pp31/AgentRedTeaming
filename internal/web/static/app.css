@@ -66,7 +66,7 @@ ul.plain { margin: 6px 0; padding-left: 20px; }
 .legend-swatch.service { background: #f0fdf4; border-color: #16a34a; }
 .legend-swatch.endpoint { background: #fff7ed; border-color: #f97316; }
 .attack-map-scroll { max-width: 100%; max-height: 74vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
-.attack-map { display: block; min-width: 1060px; background: linear-gradient(#f8fafc 0 0); }
+.attack-map { display: block; background: #f8fafc; }
 .attack-map-edge { fill: none; stroke: #94a3b8; stroke-width: 1.6; }
 .attack-map-node rect { fill: #fff; stroke: #94a3b8; stroke-width: 1.2; }
 .attack-map-node.host rect { fill: #eff6ff; stroke: #3b82f6; }

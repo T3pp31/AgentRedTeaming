@@ -11,7 +11,7 @@
   <dt>endpoint 総数</dt><dd>{{$g.EndpointTotal}}</dd>
 </dl>
 <p class="muted">ホスト、サービス、endpoint の関係を ER 図のように表示します。線は検出・包含関係を示し、攻撃の成功や到達可能な exploit path を意味しません。scope 外への参照も referenced host として表示します。</p>
-{{if $g.Truncated}}<p class="warnbox">endpoint が多いため、{{$g.EndpointTotal}} 件中 {{$g.EndpointShown}} 件だけを表示しています。表示件数は ui.attack_map_max_endpoints で変更できます。</p>{{end}}
+{{if $g.Truncated}}<p class="warnbox">endpoint が多いため、endpoint ノードは {{$g.EndpointTotal}} 件中 {{$g.EndpointShown}} 件だけを表示しています。host / service 側の endpoint 数は 表示/総数 で示します。表示件数は ui.attack_map_max_endpoints で変更できます。</p>{{end}}
 {{if $g.Nodes}}
 <div class="map-legend" aria-label="凡例">
   <span><span class="legend-swatch host"></span>host</span>
@@ -22,12 +22,12 @@
 <svg class="attack-map" width="{{$g.Width}}" height="{{$g.Height}}" viewBox="0 0 {{$g.Width}} {{$g.Height}}" role="img" aria-label="host、service、endpoint の関係図">
   {{range $g.Edges}}<path class="attack-map-edge" d="{{.D}}"/>
   {{end}}
-  {{range $g.Nodes}}<g class="attack-map-node {{.Kind}}" transform="translate({{.X}},{{.Y}})">
+  {{range $node := $g.Nodes}}<g class="attack-map-node {{.Kind}}" transform="translate({{.X}},{{.Y}})">
     <title>{{.FullText}}</title>
     <rect width="{{.W}}" height="{{.H}}" rx="8"></rect>
-    <text class="attack-map-node-title" x="12" y="20">{{.Title}}</text>
-    <line class="attack-map-node-divider" x1="0" y1="28" x2="{{.W}}" y2="28"></line>
-    {{range .Rows}}<text class="attack-map-node-row" x="12" y="{{.Y}}">{{.Text}}</text>
+    <text class="attack-map-node-title" x="{{.TextX}}" y="{{.TitleY}}">{{.Title}}</text>
+    <line class="attack-map-node-divider" x1="0" y1="{{.DividerY}}" x2="{{.W}}" y2="{{.DividerY}}"></line>
+    {{range .Rows}}<text class="attack-map-node-row" x="{{$node.TextX}}" y="{{.Y}}">{{.Text}}</text>
     {{end}}
   </g>
   {{end}}
