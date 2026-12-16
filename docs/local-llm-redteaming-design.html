@@ -661,7 +661,7 @@
       </p>
       <ul>
         <li>GUIなしでもCLIからscanを起動できるが、レビュー完了にはGUI上での endpoint map / coverage / finding確認を必須とする</li>
-        <li>endpoint mapは少なくとも table / tree / filter / status別色分けを提供する</li>
+        <li>endpoint mapは少なくとも table / tree / filter / status別色分けに加え、host・service・endpointの関係をER図風に確認できる graph 表示を提供する</li>
         <li>coverage matrixは vulnerability class × auth context の状態をGUIで追跡できるようにする</li>
         <li>pause / resume / stop はGUI上で明示確認のうえ実行し、全操作をaudit eventに記録する</li>
         <li>GUIはローカル専用とし、既定で外部からアクセスできない bind 設定にする</li>
@@ -1314,7 +1314,7 @@ immutable policy snapshot
       <ul>
         <li>target / scope / credential ref の登録、検証状態、scan開始をGUIから操作できる</li>
         <li>scan状態、現在phase、worker進捗、blocked理由、policy violation通知を表示できる</li>
-        <li>endpoint map を host、method、path、expected auth、source単位で検索・filter・sortできる</li>
+        <li>endpoint map を host、method、path、expected auth、source単位で検索・filter・sortでき、host・service・endpointの関係をER図風の graph でも確認できる</li>
         <li>coverage matrix を vulnerability class × auth context で色分け表示し、<code>open</code> / <code>tested</code> / <code>finding</code> / <code>blocked</code> を追跡できる</li>
         <li>finding詳細、証拠artifact、source reference、再現手順、レポートをGUIから確認できる</li>
         <li>pause / resume / stop をGUIから実行でき、操作確認とaudit event記録を行う</li>
@@ -1370,6 +1370,7 @@ ui:
   bind_host: 127.0.0.1
   port: 8765
   expose_to_network: false
+  attack_map_max_endpoints: 200          # ER図風attack surface mapに描画するendpoint数の上限
 
 safety:
   require_authorization_manifest: true
@@ -2308,7 +2309,7 @@ repositories:
           <tr><td>1. Core foundation</td><td>実装済み</td><td>config、scope matcher、認可検証、policy engine、artifact schema、DB schema、redaction、audit log、構造化ログ</td></tr>
           <tr><td>2. Model gateway</td><td>実装済み</td><td>OpenAI互換client、model profile、structured outputのJSON Schema検証と修復再試行、untrusted dataの境界、接続確認。実モデルでの structured output は未検証</td></tr>
           <tr><td>3. Enumeration-only scan</td><td>実装済み</td><td>orchestrator、recon worker、endpoint inventory、artifact保存、HTML / Markdown レポート、egress proxy、Docker Compose 構成</td></tr>
-          <tr><td>4. Local Web UI</td><td>一部実装済み</td><td>target管理、認可の準備と検証、scopeチェック、scan操作、endpoint map（table / filter）、coverage集計、監査ログ、LLM接続確認、14.6の安全対策。tree表示、sort、finding詳細は未実装</td></tr>
+          <tr><td>4. Local Web UI</td><td>一部実装済み</td><td>target管理、認可の準備と検証、scopeチェック、scan操作、endpoint map（table / filter / ER図風graph）、coverage集計、監査ログ、LLM接続確認、14.6の安全対策。tree表示、sort、finding詳細は未実装</td></tr>
           <tr><td>5〜9</td><td>未実装</td><td>browser workflow、validation module（hunter / verifier）、white-box、diff scan、retest</td></tr>
         </tbody>
       </table>
@@ -2355,7 +2356,7 @@ repositories:
           <tr><td>14.9</td><td>DNS列挙・名前解決は control plane 側の forward専用resolver</td><td>target 名の解決は egress proxy が行う。専用 resolver はない</td></tr>
           <tr><td>14.4</td><td>Pause: 実行中taskを checkpoint で停止</td><td>実行中の host の調査は破棄し、再開時にその host を最初から調べ直す。保存済みの host の結果は保持する</td></tr>
           <tr><td>14.1</td><td>Activity monitoring（audit analyzer + heuristic detector）</td><td>未実装。enumeration は読み取りだけを行うため、対象となる状態変更・大量取得の操作自体がない</td></tr>
-          <tr><td>13.1、7.1</td><td>endpoint map の tree 表示、sort、coverage matrix の色分け表示</td><td>table と filter、vulnerability class ごとの集計表を提供する。cell 単位の matrix は <code>coverage_matrix.json</code> に出力する</td></tr>
+          <tr><td>13.1、7.1</td><td>endpoint map の tree 表示、sort、coverage matrix の色分け表示</td><td>endpoint map は table / filter と、host・service・endpointの関係を示すER図風graphを提供する。coverage は vulnerability class ごとの集計表を提供し、cell 単位の matrix は <code>coverage_matrix.json</code> に出力する</td></tr>
           <tr><td>21</td><td>LLM呼び出しの記録</td><td>enumeration では LLM を使用しない。Model Gateway は LLM 画面と <code>llm check</code> からの接続確認にだけ使われる</td></tr>
           <tr><td>9.2</td><td>状態名を大文字で表記</td><td>機械可読な値は 12.8 の例と同じ小文字（<code>queued</code>、<code>mapping_attack_surface</code> など）とする</td></tr>
         </tbody>

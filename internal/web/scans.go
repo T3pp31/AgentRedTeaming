@@ -68,6 +68,11 @@ type scanView struct {
 	TotalEPs  int
 }
 
+type attackMapView struct {
+	Scan  db.ScanRow
+	Graph attackMapGraph
+}
+
 func (s *Server) handleScans(w http.ResponseWriter, r *http.Request) {
 	scans, err := db.ListScans(r.Context(), s.db, "", 100)
 	if err != nil {
@@ -173,6 +178,22 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 		vw.Refresh = 3
 	}
 	s.renderView(w, http.StatusOK, "scan.html", vw)
+}
+
+// handleScanMap renders the ER-style attack surface map. The graph is SVG text and attributes
+// generated on the server, so no inline script or target-derived markup is needed (§14.6).
+func (s *Server) handleScanMap(w http.ResponseWriter, r *http.Request) {
+	row, ok := s.loadScan(w, r)
+	if !ok {
+		return
+	}
+	data, err := report.Load(r.Context(), s.db, row.ID, s.now())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	graph := buildAttackMap(data.Hosts, data.Services, data.Endpoints, s.cfg.UI.AttackMapMaxEndpoints)
+	s.render(w, r, http.StatusOK, "attack_map.html", "attack surface map", attackMapView{Scan: row, Graph: graph})
 }
 
 func (s *Server) handleScanConfirm(w http.ResponseWriter, r *http.Request) {

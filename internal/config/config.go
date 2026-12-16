@@ -65,6 +65,8 @@ type UI struct {
 	BindHost        string `yaml:"bind_host"`
 	Port            int    `yaml:"port"`
 	ExposeToNetwork bool   `yaml:"expose_to_network"`
+	// AttackMapMaxEndpoints bounds the endpoint nodes rendered in the ER-style attack surface map.
+	AttackMapMaxEndpoints int `yaml:"attack_map_max_endpoints"`
 	// PublishedLocally states that the UI runs in a container whose port is published on the
 	// host's loopback interface only (Docker Compose "127.0.0.1:8765:8765"). The listener then has
 	// to bind all interfaces inside the container, but it is not reachable from other machines.
@@ -206,7 +208,7 @@ func Default() Config {
 			RequestTimeoutSeconds: 15,
 			ArtifactDir:           "./artifacts",
 		},
-		UI: UI{Enabled: true, BindHost: "127.0.0.1", Port: 8765},
+		UI: UI{Enabled: true, BindHost: "127.0.0.1", Port: 8765, AttackMapMaxEndpoints: 200},
 		Safety: Safety{
 			RequireAuthorizationManifest:        true,
 			RequireDNSTXTVerification:           true,
@@ -326,6 +328,9 @@ func (c Config) Validate() error {
 	}
 	if c.UI.Port < 1 || c.UI.Port > 65535 {
 		add("ui.port must be 1..65535")
+	}
+	if c.UI.AttackMapMaxEndpoints < 1 || c.UI.AttackMapMaxEndpoints > 2000 {
+		add("ui.attack_map_max_endpoints must be 1..2000")
 	}
 	if !c.UI.ExposeToNetwork {
 		switch c.UI.BindHost {

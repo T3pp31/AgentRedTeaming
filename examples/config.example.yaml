@@ -24,6 +24,7 @@ ui:
   bind_host: 127.0.0.1
   port: 8765
   expose_to_network: false
+  attack_map_max_endpoints: 200        # maximum endpoint nodes in the ER-style attack surface map
   published_locally: false             # container only: the port is published on the host loopback
 
 safety:

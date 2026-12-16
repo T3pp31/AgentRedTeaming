@@ -161,6 +161,23 @@ func TestScanFromTheUI(t *testing.T) {
 	if strings.Contains(page, `http-equiv="refresh"`) {
 		t.Error("a finished scan must not auto-refresh")
 	}
+	mustContain(t, page, "/scans/"+id+"/map", "ER図風マップで見る")
+	mapPage := se.get("/scans/" + id + "/map")
+	if mapPage.Code != http.StatusOK {
+		t.Fatalf("attack surface map: %d %s", mapPage.Code, mapPage.Body)
+	}
+	mapHTML := mapPage.Body.String()
+	mustContain(t, mapHTML, "attack surface map", `<svg class="attack-map"`, `class="attack-map-node host"`,
+		`class="attack-map-node service"`, `class="attack-map-node endpoint"`, "GET /a", "source: html_link",
+		"&lt;img src=x onerror=alert(1)&gt;")
+	if strings.Contains(mapHTML, "<img src=x") || strings.Contains(mapHTML, "<script") {
+		t.Fatal("target-derived content must stay escaped and no inline script is allowed")
+	}
+	for _, bad := range []string{"/scans/nope/map", "/scans/" + id + "/map/extra"} {
+		if w := se.get(bad); w.Code != http.StatusNotFound {
+			t.Errorf("%s: %d", bad, w.Code)
+		}
+	}
 	// Endpoint filter.
 	filtered := se.get("/scans/" + id + "?path=/c").Body.String()
 	if !strings.Contains(filtered, `<td class="mono">/c</td>`) || strings.Contains(filtered, `<td class="mono">/a</td>`) {
