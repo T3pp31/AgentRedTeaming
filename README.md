@@ -87,7 +87,7 @@ E2E テスト（`internal/e2e`）は、設定ファイル・target 定義・auth
 
 ## CI（門番）
 
-`main` への変更は pull request を通し、GitHub Actions の2つの check が両方とも成功した場合だけ merge できるようにします。コードを読まなくても merge の可否を判断できるようにすることが目的です。
+`main` への変更は pull request を通し、`T3pp31` 以外が merge する場合は `T3pp31`（code owner）の approving review を必要とします。あわせて、GitHub Actions の2つの check が両方とも成功した場合だけ merge できるようにします。コードを読まなくても merge の可否を判断できるようにすることが目的です。
 
 | check | 内容 |
 | --- | --- |
@@ -98,7 +98,7 @@ E2E テスト（`internal/e2e`）は、設定ファイル・target 定義・auth
 
 | job | 確認する内容 |
 | --- | --- |
-| static checks | `gofmt`、`go vet`、staticcheck、`go.mod` / `go.sum` の整合、workflow の lint、CI スクリプトの自己テスト |
+| static checks | `gofmt`、`go vet`、staticcheck、`go.mod` / `go.sum` の整合、workflow の lint、CI スクリプトの自己テスト、ruleset と CODEOWNERS の検証 |
 | tests | 全テスト（race detector つき）、skip されたテストがないこと、パッケージごとの coverage の下限（`scripts/ci/coverage-floors.txt`） |
 | e2e | 検証用の対象への scan を3回繰り返し、受信側の記録を確認 |
 | e2e (Docker Compose) | image を build して Compose 構成で scan を実行。worker が対象やインターネットに直接届かないこと、scope 外の見張り用コンテナに1件も届かないことを確認 |
@@ -117,7 +117,7 @@ CI が成功していても、次の変更を含む pull request は `guard` が
 
 `guard` が示した項目を人が確認し、問題がなければ pull request に label `guardrail-reviewed` を付けると成功します。新しい commit が push されると label は自動で外れます。この label を付けるのは人だけです。
 
-つまり、`gate` と `guard` が両方とも成功していて label を付けていない pull request は、コードを読まずに merge できます。`guard` が失敗した pull request だけ、示された項目を読みます。
+つまり、コードを読まずに merge してよいのは、`gate` と `guard` が両方とも成功し、merge する人が `T3pp31` 以外なら `T3pp31` の approving review がある pull request です。`guard` が失敗した pull request だけ、示された項目を読みます。`T3pp31` が author の pull request は、GitHub で自分の pull request を approve できないため `T3pp31` 自身が merge します。
 
 ### この仕組みが保証しないこと
 
@@ -130,6 +130,7 @@ CI が成功していても、次の変更を含む pull request は `guard` が
 go test -race -count=1 -coverpkg=./... -coverprofile=cover.out ./... && scripts/ci/coverage.sh cover.out
 scripts/ci/compose-e2e.sh        # Docker が必要。127.0.0.1:8765 を使用
 scripts/ci/guard.sh origin/main HEAD
+scripts/ci/check-rulesets.sh
 ```
 
 ### 最初に1回だけ行う GitHub 側の設定
@@ -142,7 +143,13 @@ gh label create guardrail-reviewed --description "A human reviewed the items rep
 
 # main の保護: 直接 push の禁止、pull request の必須化、gate と guard の必須化
 gh api -X POST repos/T3pp31/AgentRedTeaming/rulesets --input .github/rulesets/main.json
+
+# main の承認ルール: code owner review の必須化（T3pp31 は review 要件だけ bypass 可）
+# ruleset 内の actor_id 37261985 は @T3pp31 です
+gh api -X POST repos/T3pp31/AgentRedTeaming/rulesets --input .github/rulesets/main-review.json
 ```
+
+承認要件は `.github/rulesets/main-review.json` だけで定義します。この ruleset の bypass は `T3pp31` に限られるため、status check など `pull_request` 以外の rule を追加してはいけません。追加すると `T3pp31` がそれらの rule も bypass できるようになります。
 
 加えて、リポジトリの Settings で次を有効にします。
 

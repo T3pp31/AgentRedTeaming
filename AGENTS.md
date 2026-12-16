@@ -110,7 +110,7 @@ docs/                  設計書
 
 ## 8. CI と guard
 
-`main` への変更は pull request を通します。merge の条件は、GitHub Actions の `gate`（`.github/workflows/ci.yml`）と `guard`（`.github/workflows/guard.yml`）が両方とも成功することです。人はコードを読まずに merge することがあるため、次の規則を必ず守ってください。
+`main` への変更は pull request を通します。merge の条件は、`T3pp31` 以外が merge する場合は `T3pp31`（code owner）の approving review があること、および GitHub Actions の `gate`（`.github/workflows/ci.yml`）と `guard`（`.github/workflows/guard.yml`）が両方とも成功することです。`T3pp31` が author の pull request は、GitHub で自分の pull request を approve できないため `T3pp31` 自身が merge します。人はコードを読まずに merge することがあるため、次の規則を必ず守ってください。
 
 - **label `guardrail-reviewed` を付けてはいけません。** この label は、`guard` が示した項目を人が確認した印です。`gh pr edit --add-label`、`gh pr create --label`、API のいずれでも付けません。
 - **リポジトリの設定を変更してはいけません。** ruleset、branch protection、Actions の設定、secret は人が管理します。
