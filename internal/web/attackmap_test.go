@@ -19,6 +19,8 @@ func TestSplitEndpointHost(t *testing.T) {
 		"ipv6 with port":     {"[2001:db8::1]:443", "2001:db8::1", "443"},
 		"ipv6 without port":  {"[2001:db8::2]", "2001:db8::2", ""},
 		"loopback and port":  {"127.0.0.1:8081", "127.0.0.1", "8081"},
+		"trailing dot":       {"app.example.test.:8443", "app.example.test", "8443"},
+		"idn is punycode":    {"bücher.example.test:443", "xn--bcher-kva.example.test", "443"},
 		"empty host is kept": {"unknown", "unknown", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -88,8 +90,66 @@ func TestBuildAttackMapKeepsUnmatchedEndpointsAsReferences(t *testing.T) {
 			serviceText = n.FullText
 		}
 	}
-	if !strings.Contains(hostText, "kind: referenced") || !strings.Contains(serviceText, "port 不明") {
+	if !strings.Contains(hostText, "kind: referenced") || !strings.Contains(serviceText, "既定port（scheme不明）") {
 		t.Errorf("unmatched endpoint grouping: host=%q service=%q", hostText, serviceText)
+	}
+}
+
+func TestBuildAttackMapDoesNotGuessDefaultPortService(t *testing.T) {
+	t.Parallel()
+	hosts := []db.HostRow{{Hostname: "app.example.test", Kind: "answering"}}
+	services := []db.ServiceRow{{Host: "app.example.test", Port: 80, Protocol: "http", Status: 200}}
+	endpoints := []db.EndpointRow{{Host: "app.example.test", Method: "GET", Path: "/", Source: "html_link"}}
+	groups := groupAttackMapData(hosts, services, endpoints)
+	if len(groups) != 1 || len(groups[0].services) != 2 {
+		t.Fatalf("groups: %+v", groups)
+	}
+	if got := len(groups[0].services[realServiceKey(80)].endpoints); got != 0 {
+		t.Errorf("a portless endpoint must not be assigned to port 80: %d", got)
+	}
+	if got := len(groups[0].services["default-port-unknown"].endpoints); got != 1 {
+		t.Errorf("default-port endpoint count: %d", got)
+	}
+}
+
+func TestBuildAttackMapShowsUnansweredReferencePorts(t *testing.T) {
+	t.Parallel()
+	graph := buildAttackMap(nil, nil, []db.EndpointRow{
+		{Host: "out.example.test:8080", Method: "GET", Path: "/a", Source: "html_link"},
+		{Host: "out.example.test:8443", Method: "GET", Path: "/b", Source: "html_link"},
+	}, 10)
+	var joined strings.Builder
+	for _, n := range graph.Nodes {
+		joined.WriteString(n.FullText + "\n")
+	}
+	text := joined.String()
+	if !strings.Contains(text, "out.example.test:8080 (応答なし)") || !strings.Contains(text, "out.example.test:8443 (応答なし)") {
+		t.Errorf("reference ports missing from service titles:\n%s", text)
+	}
+}
+
+func TestBuildAttackMapCanonicalizesEndpointHosts(t *testing.T) {
+	t.Parallel()
+	canonical := "xn--bcher-kva.example.test"
+	hosts := []db.HostRow{{Hostname: canonical, Kind: "answering"}}
+	services := []db.ServiceRow{{Host: canonical, Port: 443, Protocol: "https", Status: 200}}
+	endpoints := []db.EndpointRow{{Host: "bücher.example.test.:443", Method: "GET", Path: "/", Source: "landing"}}
+	graph := buildAttackMap(hosts, services, endpoints, 10)
+	if graph.HostCount != 1 || graph.ServiceCount != 1 {
+		t.Fatalf("canonical host grouping: %+v", graph)
+	}
+	var endpointCount int
+	var serviceFullText string
+	for _, n := range graph.Nodes {
+		if n.Kind == "endpoint" {
+			endpointCount++
+		}
+		if n.Kind == "service" {
+			serviceFullText = n.FullText
+		}
+	}
+	if endpointCount != 1 || !strings.Contains(serviceFullText, "endpoint: 1") {
+		t.Errorf("canonical endpoint was not attached to its service: endpoint=%d service=%q", endpointCount, serviceFullText)
 	}
 }
 

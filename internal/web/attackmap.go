@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/T3pp31/AgentRedTeaming/internal/db"
+	"github.com/T3pp31/AgentRedTeaming/internal/netutil"
 )
 
 const (
@@ -61,6 +62,7 @@ type attackMapServiceGroup struct {
 	service    db.ServiceRow
 	hasService bool
 	synthetic  string
+	port       string
 	endpoints  []db.EndpointRow
 }
 
@@ -111,7 +113,10 @@ func attackMapEdgePath(x1, y1, x2, y2 int) attackMapEdge {
 func cleanMapHost(host string) string {
 	host = strings.ToLower(strings.TrimSpace(host))
 	if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
-		return strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+		host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	}
+	if normalized, err := netutil.NormalizeHost(host); err == nil {
+		return normalized
 	}
 	return host
 }
@@ -152,40 +157,28 @@ func ensureAttackMapHost(groups map[string]*attackMapHostGroup, host, kind strin
 
 func chooseAttackMapService(g *attackMapHostGroup, port string) *attackMapServiceGroup {
 	if port != "" {
-		if sg, ok := g.services[realServiceKey(mustAtoi(port))]; ok {
-			return sg
+		if n, err := strconv.Atoi(port); err == nil {
+			if sg, ok := g.services[realServiceKey(n)]; ok {
+				return sg
+			}
 		}
 		key := "noanswer:" + port
 		if sg, ok := g.services[key]; ok {
 			return sg
 		}
-		sg := &attackMapServiceGroup{synthetic: "応答なし"}
+		sg := &attackMapServiceGroup{synthetic: "応答なし", port: port}
 		g.services[key] = sg
 		return sg
 	}
-	var only *attackMapServiceGroup
-	realCount := 0
-	for key, sg := range g.services {
-		if strings.HasPrefix(key, "real:") {
-			realCount++
-			only = sg
-		}
-	}
-	if realCount == 1 {
-		return only
-	}
-	key := "unknown-port"
+	// Endpoint inventory stores host[:port] as it appeared in the URL. An omitted port means the
+	// scheme's default, but the scheme is not stored; never guess a service from incomplete data.
+	key := "default-port-unknown"
 	if sg, ok := g.services[key]; ok {
 		return sg
 	}
-	sg := &attackMapServiceGroup{synthetic: "port 不明"}
+	sg := &attackMapServiceGroup{synthetic: "既定port（scheme不明）"}
 	g.services[key] = sg
 	return sg
-}
-
-func mustAtoi(s string) int {
-	n, _ := strconv.Atoi(s)
-	return n
 }
 
 func groupAttackMapData(hosts []db.HostRow, services []db.ServiceRow, endpoints []db.EndpointRow) []*attackMapHostGroup {
@@ -256,7 +249,10 @@ func sortedAttackMapServices(g *attackMapHostGroup) []*attackMapServiceGroup {
 
 func attackMapServiceTitle(g *attackMapHostGroup, sg *attackMapServiceGroup) string {
 	if sg.hasService {
-		return fmt.Sprintf("%s:%d", sg.service.Host, sg.service.Port)
+		return net.JoinHostPort(sg.service.Host, strconv.Itoa(sg.service.Port))
+	}
+	if sg.port != "" {
+		return fmt.Sprintf("%s (%s)", net.JoinHostPort(g.name, sg.port), sg.synthetic)
 	}
 	return fmt.Sprintf("%s (%s)", g.name, sg.synthetic)
 }
