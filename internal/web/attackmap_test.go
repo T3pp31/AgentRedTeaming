@@ -105,7 +105,7 @@ func TestBuildAttackMapPreservesEndpointTotalsWhenTruncated(t *testing.T) {
 	endpoints := []db.EndpointRow{
 		{Host: "app.example.test:443", Method: "GET", Path: "/a", Source: "html_link"},
 		{Host: "app.example.test:443", Method: "GET", Path: "/b", Source: "html_link"},
-		{Host: "app.example.test:443", Method: "GET", Path: "/c", Source: "html_link"},
+		{Host: "app.example.test", Method: "GET", Path: "/c", Source: "html_link"},
 	}
 	graph := buildAttackMap(hosts, services, endpoints, 2)
 	if graph.EndpointTotal != 3 || graph.EndpointShown != 2 || !graph.Truncated {
@@ -113,15 +113,19 @@ func TestBuildAttackMapPreservesEndpointTotalsWhenTruncated(t *testing.T) {
 	}
 	var joined strings.Builder
 	endpointNodes := 0
+	hostText := ""
 	for _, n := range graph.Nodes {
 		joined.WriteString(n.FullText + "\n")
-		if n.Kind == "endpoint" {
+		switch n.Kind {
+		case "endpoint":
 			endpointNodes++
+		case "host":
+			hostText = n.FullText
 		}
 	}
 	text := joined.String()
-	if endpointNodes != 2 || !strings.Contains(text, "endpoint: 2/3") {
-		t.Errorf("truncation counts are not explicit: endpoints=%d\n%s", endpointNodes, text)
+	if endpointNodes != 2 || !strings.Contains(hostText, "endpoint: 2/3") {
+		t.Errorf("truncation counts are not explicit on the host: endpoints=%d host=%q\n%s", endpointNodes, hostText, text)
 	}
 	if len(graph.Edges) != 3 {
 		t.Errorf("one host/service edge and two service/endpoint edges expected, got %d", len(graph.Edges))

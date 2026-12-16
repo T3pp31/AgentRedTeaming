@@ -78,10 +78,11 @@ type attackMapServiceGroup struct {
 }
 
 type attackMapHostGroup struct {
-	name     string
-	kind     string
-	known    bool
-	services map[string]*attackMapServiceGroup
+	name          string
+	kind          string
+	known         bool
+	endpointTotal int
+	services      map[string]*attackMapServiceGroup
 }
 
 func attackMapNodeHeight(rows int) int { return attackMapDividerY + 15 + rows*attackMapRowStepY }
@@ -212,6 +213,7 @@ func groupAttackMapData(hosts []db.HostRow, services []db.ServiceRow, endpoints 
 		g := ensureAttackMapHost(groups, host, "", false)
 		sg := chooseAttackMapService(g, port)
 		sg.endpoints = append(sg.endpoints, ep)
+		g.endpointTotal++
 	}
 	out := make([]*attackMapHostGroup, 0, len(groups))
 	for _, g := range groups {
@@ -329,10 +331,9 @@ func attackMapLayout(groups []*attackMapHostGroup, endpointTotal, endpointShown 
 		serviceCursor := y
 		serviceCenters := []int{}
 		services := sortedAttackMapServices(hg)
-		endpointCount := 0
+		endpointCount := hg.endpointTotal
 		endpointShownCount := 0
 		for _, sg := range services {
-			endpointCount += sg.endpointTotal
 			endpointShownCount += len(sg.endpoints)
 			var serviceRows []string
 			if sg.hasService {
