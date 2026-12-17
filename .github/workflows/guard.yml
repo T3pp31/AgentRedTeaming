@@ -95,8 +95,8 @@ jobs:
             --jq '.[] | select(.user.login == "'"$OWNER"'") | [.state,.submitted_at,.commit_id] | @tsv')"
           arrived=""
           if [ "$has_label" = "true" ] || grep -q '^APPROVED' <<< "$reviews"; then
-            arrived="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/guard-request.yml/runs?head_sha=${HEAD_SHA}&event=pull_request&per_page=100" \
-              --jq '[.workflow_runs[].created_at] | min // empty')"
+            arrived="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/workflows/guard-request.yml/runs?head_sha=${HEAD_SHA}&event=pull_request&per_page=100" \
+              --jq '.workflow_runs[].created_at' | sort | head -n 1)"
           fi
           echo "head commit arrived: ${arrived:-unknown}"
           approved="$(printf '%s\n' "$reviews" | scripts/ci/guard-approval.sh "$HEAD_SHA" "$arrived" "$owner_is_author" "$label_time")"
