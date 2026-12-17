@@ -85,14 +85,14 @@ jobs:
           fi
           echo "pull request author: $author"
           label_time=""
-          has_label="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels" --jq 'any(.[]; .name == "'"$LABEL"'")')"
+          has_label="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels" --arg guard_label "$LABEL" --jq 'any(.[]; .name == $guard_label)')"
           if [ "$has_label" = "true" ]; then
             label_time="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/events" \
-              --jq '.[] | select(.event == "labeled" and .label.name == "'"$LABEL"'") | .created_at' | sort | tail -n 1')"
+              --arg guard_label "$LABEL" --jq '.[] | select(.event == "labeled" and .label.name == $guard_label) | .created_at' | sort | tail -n 1')"
             echo "label set: ${label_time:-unknown}"
           fi
           reviews="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/reviews" \
-            --jq '.[] | select(.user.login == "'"$OWNER"'") | [.state,.submitted_at,.commit_id] | @tsv')"
+            --arg owner "$OWNER" --jq '.[] | select(.user.login == $owner) | [.state,.submitted_at,.commit_id] | @tsv')"
           arrived=""
           if [ "$has_label" = "true" ] || grep -q '^APPROVED' <<< "$reviews"; then
             arrived="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/workflows/guard-request.yml/runs?head_sha=${HEAD_SHA}&event=pull_request&per_page=100" \
