@@ -115,14 +115,14 @@ CI が成功していても、次の変更を含む pull request は `guard` が
 - 既存のテストファイルの行の削除・変更、テストファイルの削除・名前変更（テストの追加は対象外）
 - テストを無効にできる行の追加（`t.Skip`、`testing.Short`、build constraint）
 
-`guard` が示した項目を人が確認し、問題がなければ pull request に label `guardrail-reviewed` を付けると成功します。新しい commit が push されると label は自動で外れます。この label を付けるのは人だけです。
+`guard` が示した項目を人が確認し、問題がなければ `T3pp31` が pull request を approve すると成功します。`T3pp31` が author で自分の pull request を approve できない場合だけ、label `guardrail-reviewed` でも承認できます。承認は head commit が届いた後だけ有効で、新しい commit が push されると label は自動で外れます。これらの承認操作は人だけが行います。
 
 つまり、コードを読まずに merge してよいのは、`gate` と `guard` が両方とも成功し、merge する人が `T3pp31` 以外なら `T3pp31` の approving review がある pull request です。`guard` が失敗した pull request だけ、示された項目を読みます。`T3pp31` が author の pull request は、GitHub で自分の pull request を approve できないため `T3pp31` 自身が merge します。
 
 ### この仕組みが保証しないこと
 
 - 保証するのは「既存のテストがすべて通り、テストと門番が弱められていない」ことです。テストが確認していない挙動の正しさは保証しません。新しい機能が十分にテストされているかは、coverage の下限でしか見ていません。
-- エージェントが人と同じ GitHub アカウントや token を使う場合、label を付けることや設定の変更を技術的には防げません。エージェントには label を付けさせない運用にしてください（[AGENTS.md](AGENTS.md) に規則として書いています）。
+- エージェントが人と同じ GitHub アカウントや token を使う場合、approving review、label 付与、設定の変更を技術的には防げません。エージェントにはこれらの承認操作をさせない運用にしてください（[AGENTS.md](AGENTS.md) に規則として書いています）。
 
 ### 手元で同じ確認を実行する
 
@@ -138,7 +138,7 @@ scripts/ci/check-rulesets.sh
 workflow はリポジトリに push されるまで動きません。push したあとに次を設定します。
 
 ```bash
-# guard の承認に使う label
+# owner が author の pull request で使う guard 承認 fallback label
 gh label create guardrail-reviewed --description "A human reviewed the items reported by the guard check"
 
 # main の保護: 直接 push の禁止、pull request の必須化、gate と guard の必須化

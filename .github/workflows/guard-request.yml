@@ -3,12 +3,15 @@
 #
 # A pull request can change or delete this file, because pull_request workflows come from the
 # pull request. That does not help it: without this run, "guard" is never reported and the
-# required status stays pending.
+# required status stays pending. Review events request re-evaluation because an owner approval can
+# satisfy the guard without using the fallback label.
 name: guard-request
 
 on:
   pull_request:
     types: [opened, reopened, synchronize, labeled, unlabeled]
+  pull_request_review:
+    types: [submitted, dismissed]
 
 permissions: {}
 
