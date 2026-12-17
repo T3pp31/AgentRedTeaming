@@ -22,7 +22,7 @@ concurrency:
 jobs:
   evaluate:
     name: evaluate
-    if: github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'pull_request_review'
+    if: github.event.workflow_run.conclusion != 'skipped' && (github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'pull_request_review')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -66,9 +66,11 @@ jobs:
             exit 1
           fi
 
-      # An owner approval of the head commit or the label approves the commits a human looked at.
-      # Either one counts only when it was recorded after the head commit arrived; older approval
-      # says nothing about this commit. Both times come from GitHub, not from the commits.
+      # An owner approval of the head commit approves the changes a human looked at. The label is
+      # only a fallback for owner-authored pull requests. Approval counts only when it was recorded
+      # after the head commit arrived; older approval says nothing about this commit. The policy is
+      # in scripts/ci/guard-approval.sh so the self-test can exercise it; this step only collects
+      # facts from GitHub, never from the commits.
       - name: is this commit approved by a human?
         id: approval
         if: steps.pr.outputs.number != ''
@@ -76,49 +78,35 @@ jobs:
           PR_NUMBER: ${{ steps.pr.outputs.number }}
           OWNER: ${{ github.repository_owner }}
         run: |
-          approved=false
-          arrived="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/guard-request.yml/runs?head_sha=${HEAD_SHA}&event=pull_request&per_page=100" \
-            --jq '[.workflow_runs[].created_at] | min // empty')"
-          echo "head commit arrived: ${arrived:-unknown}"
+          author="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.user.login')"
+          owner_is_author=false
+          if [ "$author" = "$OWNER" ]; then
+            owner_is_author=true
+          fi
+          echo "pull request author: $author"
+          label_time=""
           has_label="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels" --jq 'any(.[]; .name == "'"$LABEL"'")')"
           if [ "$has_label" = "true" ]; then
-            labeled="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/events" \
-              --jq '.[] | select(.event == "labeled" and .label.name == "'"$LABEL"'") | .created_at' | sort | tail -n 1)"
-            echo "label set: ${labeled:-unknown}"
-            if [ -n "$arrived" ] && [ -n "$labeled" ] && [[ "$labeled" > "$arrived" ]]; then
-              approved=true
-            else
+            label_time="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/events" \
+              --jq '.[] | select(.event == "labeled" and .label.name == "'"$LABEL"'") | .created_at' | sort | tail -n 1')"
+            echo "label set: ${label_time:-unknown}"
+          fi
+          reviews="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/reviews" \
+            --jq '.[] | select(.user.login == "'"$OWNER"'") | [.state,.submitted_at,.commit_id] | @tsv')"
+          arrived=""
+          if [ "$has_label" = "true" ] || grep -q '^APPROVED' <<< "$reviews"; then
+            arrived="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/guard-request.yml/runs?head_sha=${HEAD_SHA}&event=pull_request&per_page=100" \
+              --jq '[.workflow_runs[].created_at] | min // empty')"
+          fi
+          echo "head commit arrived: ${arrived:-unknown}"
+          approved="$(printf '%s\n' "$reviews" | scripts/ci/guard-approval.sh "$HEAD_SHA" "$arrived" "$owner_is_author" "$label_time")"
+          if [ "$has_label" = "true" ]; then
+            if [ "$owner_is_author" != "true" ]; then
+              gh api -X DELETE "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels/${LABEL}" >/dev/null
+              echo "removed the label \"$LABEL\": it is only a fallback for owner-authored pull requests"
+            elif [ -z "$arrived" ] || ! [[ "$label_time" > "$arrived" ]]; then
               gh api -X DELETE "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels/${LABEL}" >/dev/null
               echo "removed the label \"$LABEL\": it was set before this commit arrived"
-            fi
-          fi
-          if [ "$approved" != "true" ]; then
-            # The owner's latest opinionated review decides. Comment-only reviews do not change it;
-            # a dismissal clears it so an older approval cannot resurface. Positive approval must
-            # target this head commit, while a changes-requested review blocks regardless of its commit.
-            reviews="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/reviews" \
-              --jq '.[] | select(.user.login == "'"$OWNER"'") | [.state,.submitted_at,.commit_id] | @tsv')"
-            review_state=""
-            review_commit=""
-            review_time=""
-            while IFS=$'\t' read -r state submitted commit; do
-              [ -n "$state" ] || continue
-              case "$state" in
-                APPROVED|CHANGES_REQUESTED)
-                  review_state="$state"
-                  review_commit="$commit"
-                  review_time="$submitted"
-                  ;;
-                DISMISSED)
-                  review_state=""
-                  review_commit=""
-                  review_time=""
-                  ;;
-              esac
-            done <<< "$reviews"
-            echo "owner review: ${review_state:-none} on ${review_commit:-none} at ${review_time:-unknown}"
-            if [ "$review_state" = "APPROVED" ] && [ "$review_commit" = "$HEAD_SHA" ] && [ -n "$arrived" ] && [[ "$review_time" > "$arrived" ]]; then
-              approved=true
             fi
           fi
           echo "approved=$approved" >>"$GITHUB_OUTPUT"

@@ -3,7 +3,10 @@
 # through. Run by CI, so a change that breaks the guard is noticed.
 set -euo pipefail
 
-guard="$(cd "$(dirname "$0")" && pwd)/guard.sh"
+ci_dir="$(cd "$(dirname "$0")" && pwd)"
+repo_root="$(cd "$ci_dir/../.." && pwd)"
+guard="$ci_dir/guard.sh"
+approval="$ci_dir/guard-approval.sh"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -26,7 +29,7 @@ base="$(git rev-parse HEAD)"
 failures=0
 # check NAME WANT(pass|fail) APPROVED(true|false): the working tree holds the change to judge.
 check() {
-  name="$1" want="$2" approved="$3"
+  local name="$1" want="$2" approved="$3"
   git add -A
   git commit -q -m "$name"
   if GUARD_APPROVED="$approved" GITHUB_STEP_SUMMARY=/dev/null "$guard" "$base" HEAD >/dev/null 2>&1; then
@@ -89,6 +92,48 @@ check "lab target changed" fail false
 
 printf 'new rules\n' >AGENTS.md
 check "AGENTS.md changed, approved" pass true
+
+check_approval() {
+  local name="$1" want="$2" arrived_at="$3" owner_is_author="$4" label_time="$5" reviews="$6"
+  local got="$(printf '%s\n' "$reviews" | "$approval" head "$arrived_at" "$owner_is_author" "$label_time" 2>/dev/null)"
+  if [ "$got" != "$want" ]; then
+    echo "guard approval self-test: \"$name\": got $got, want $want" >&2
+    failures=$((failures + 1))
+  fi
+}
+
+arrived="2026-01-01T00:00:00Z"
+check_approval "no approval" false "$arrived" false "" ""
+check_approval "approval after head arrival" true "$arrived" false "" $'APPROVED\t2026-01-02T00:00:00Z\thead'
+check_approval "approval before head arrival" false "$arrived" false "" $'APPROVED\t2025-12-31T00:00:00Z\thead'
+check_approval "approval for old commit" false "$arrived" false "" $'APPROVED\t2026-01-02T00:00:00Z\told'
+check_approval "changes after approval" false "$arrived" false "" $'APPROVED\t2026-01-02T00:00:00Z\thead\nCHANGES_REQUESTED\t2026-01-03T00:00:00Z\told'
+check_approval "approval after changes" true "$arrived" false "" $'CHANGES_REQUESTED\t2026-01-02T00:00:00Z\told\nAPPROVED\t2026-01-03T00:00:00Z\thead'
+check_approval "comment keeps approval" true "$arrived" false "" $'APPROVED\t2026-01-02T00:00:00Z\thead\nCOMMENTED\t2026-01-03T00:00:00Z\thead'
+check_approval "comment alone" false "$arrived" false "" $'COMMENTED\t2026-01-02T00:00:00Z\thead'
+check_approval "dismissal does not resurface approval" false "$arrived" false "" $'APPROVED\t2026-01-02T00:00:00Z\thead\nAPPROVED\t2026-01-03T00:00:00Z\thead\nDISMISSED\t2026-01-03T00:00:00Z\thead'
+check_approval "approval after dismissal" true "$arrived" false "" $'DISMISSED\t2026-01-02T00:00:00Z\thead\nAPPROVED\t2026-01-03T00:00:00Z\thead'
+check_approval "empty arrival" false "" false "" $'APPROVED\t2026-01-02T00:00:00Z\thead'
+check_approval "owner author label" true "$arrived" true "2026-01-02T00:00:00Z" ""
+check_approval "non-owner author label" false "$arrived" false "2026-01-02T00:00:00Z" ""
+check_approval "stale owner author label" false "$arrived" true "2026-01-01T00:00:00Z" ""
+check_approval "changes after label" false "$arrived" true "2026-01-02T00:00:00Z" $'CHANGES_REQUESTED\t2026-01-03T00:00:00Z\told'
+check_approval "label after changes" true "$arrived" true "2026-01-03T00:00:00Z" $'CHANGES_REQUESTED\t2026-01-02T00:00:00Z\told'
+check_approval "dismissed changes do not block label" true "$arrived" true "2026-01-02T00:00:00Z" $'DISMISSED\t2026-01-03T00:00:00Z\told'
+check_approval "invalid label does not hide review approval" true "$arrived" false "2026-01-02T00:00:00Z" $'APPROVED\t2026-01-03T00:00:00Z\thead'
+
+check_file_text() {
+  local name="$1" file="$2" text="$3"
+  if ! grep -F -q -- "$text" "$file"; then
+    echo "guard workflow self-test: missing $name in $file" >&2
+    failures=$((failures + 1))
+  fi
+}
+check_file_text "pull_request_review trigger" "$repo_root/.github/workflows/guard-request.yml" "pull_request_review:"
+check_file_text "review trigger types" "$repo_root/.github/workflows/guard-request.yml" "types: [submitted, dismissed]"
+check_file_text "review evaluation" "$repo_root/.github/workflows/guard.yml" "github.event.workflow_run.event == 'pull_request_review'"
+check_file_text "comment review skip" "$repo_root/.github/workflows/guard-request.yml" "github.event.review.state != 'commented'"
+check_file_text "skipped request ignore" "$repo_root/.github/workflows/guard.yml" "github.event.workflow_run.conclusion != 'skipped'"
 
 if [ "$failures" -ne 0 ]; then
   echo "guard self-test: $failures case(s) failed" >&2
