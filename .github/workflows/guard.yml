@@ -78,28 +78,28 @@ jobs:
           PR_NUMBER: ${{ steps.pr.outputs.number }}
           OWNER: ${{ github.repository_owner }}
         run: |
-          author="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.user.login')"
+          author=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.user.login')
           owner_is_author=false
           if [ "$author" = "$OWNER" ]; then
             owner_is_author=true
           fi
           echo "pull request author: $author"
           label_time=""
-          has_label="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels" --jq 'any(.[]; .name == env.LABEL)')"
+          has_label=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels" --jq 'any(.[]; .name == env.LABEL)')
           if [ "$has_label" = "true" ]; then
-            label_time="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/events" \
-              --jq '.[] | select(.event == "labeled" and .label.name == env.LABEL) | .created_at' | sort | tail -n 1')"
+            label_time=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/events" \
+              --jq '.[] | select(.event == "labeled" and .label.name == env.LABEL) | .created_at' | sort | tail -n 1)
             echo "label set: ${label_time:-unknown}"
           fi
-          reviews="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/reviews" \
-            --jq '.[] | select(.user.login == env.OWNER) | [.state,.submitted_at,.commit_id] | @tsv')"
+          reviews=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/reviews" \
+            --jq '.[] | select(.user.login == env.OWNER) | [.state,.submitted_at,.commit_id] | @tsv')
           arrived=""
           if [ "$has_label" = "true" ] || grep -q '^APPROVED' <<< "$reviews"; then
-            arrived="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/workflows/guard-request.yml/runs?head_sha=${HEAD_SHA}&event=pull_request&per_page=100" \
-              --jq '.workflow_runs[].created_at' | sort | head -n 1)"
+            arrived=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/workflows/guard-request.yml/runs?head_sha=${HEAD_SHA}&event=pull_request&per_page=100" \
+              --jq '.workflow_runs[].created_at' | sort | head -n 1)
           fi
           echo "head commit arrived: ${arrived:-unknown}"
-          approved="$(printf '%s\n' "$reviews" | scripts/ci/guard-approval.sh "$HEAD_SHA" "$arrived" "$owner_is_author" "$label_time")"
+          approved=$(printf '%s\n' "$reviews" | scripts/ci/guard-approval.sh "$HEAD_SHA" "$arrived" "$owner_is_author" "$label_time")
           if [ "$has_label" = "true" ]; then
             if [ "$owner_is_author" != "true" ]; then
               gh api -X DELETE "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels/${LABEL}" >/dev/null
