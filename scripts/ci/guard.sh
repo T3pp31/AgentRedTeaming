@@ -14,9 +14,9 @@
 #      constraint.
 #
 # With such a change the script fails, unless a human has approved this exact commit. The
-# workflow accepts an approving review by the repository owner or the label named below. This
-# script only reads the diff; it never builds or runs the code under review, so it is safe to run
-# with a privileged token (.github/workflows/guard.yml).
+# workflow accepts an approving review of the head commit by the repository owner or the label
+# named below. This script only reads the diff; it never builds or runs the code under review,
+# so it is safe to run with a privileged token (.github/workflows/guard.yml).
 #
 # Usage: guard.sh BASE_COMMIT HEAD_COMMIT
 # Environment: GUARD_APPROVED=true when the workflow has found valid human approval.

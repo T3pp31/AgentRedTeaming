@@ -66,9 +66,9 @@ jobs:
             exit 1
           fi
 
-      # An owner approval or the label approves the commits a human looked at. Either one counts
-      # only when it was recorded after the head commit arrived; older approval says nothing about
-      # this commit. Both times come from GitHub, not from the commits.
+      # An owner approval of the head commit or the label approves the commits a human looked at.
+      # Either one counts only when it was recorded after the head commit arrived; older approval
+      # says nothing about this commit. Both times come from GitHub, not from the commits.
       - name: is this commit approved by a human?
         id: approval
         if: steps.pr.outputs.number != ''
@@ -94,7 +94,7 @@ jobs:
           fi
           if [ "$approved" != "true" ]; then
             reviews="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/reviews" \
-              --jq '.[] | select(.user.login == "'"$OWNER"'") | [.state,.submitted_at] | @tsv')"
+              --jq '.[] | select((.user.login == "'"$OWNER"'") and (.commit_id == "'"$HEAD_SHA"'")) | [.state,.submitted_at] | @tsv')"
             review_state=""
             reviewed=""
             while IFS=$'\t' read -r state submitted; do
