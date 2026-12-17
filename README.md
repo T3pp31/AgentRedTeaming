@@ -115,7 +115,7 @@ CI が成功していても、次の変更を含む pull request は `guard` が
 - 既存のテストファイルの行の削除・変更、テストファイルの削除・名前変更（テストの追加は対象外）
 - テストを無効にできる行の追加（`t.Skip`、`testing.Short`、build constraint）
 
-`guard` が示した項目を人が確認し、問題がなければ `T3pp31` が head commit を approve すると成功します。`T3pp31` が author で自分の pull request を approve できない場合だけ、label `guardrail-reviewed` でも承認できます。review は対象 commit が一致し、かつ head commit が届いた後に提出されたものだけが有効です。承認後の変更要求は、たとえ旧 commit に紐づいていても、新しい承認があるまで guard を通しません。新しい commit が push されると label は自動で外れます。これらの承認操作は人だけが行います。
+`guard` が示した項目を人が確認し、問題がなければ `T3pp31` が head commit を approve すると成功します。`T3pp31` が author で自分の pull request を approve できない場合だけ、label `guardrail-reviewed` でも承認できます。review は対象 commit が一致し、かつ head commit が届いた後に提出されたものだけが有効です。承認後の変更要求は、たとえ旧 commit に紐づいていても、新しい承認があるまで guard を通しません。最新の意見付き review が取り消された場合、以前の承認は有効なまま残りません。新しい commit が push されると label は自動で外れます。これらの承認操作は人だけが行います。
 
 つまり、コードを読まずに merge してよいのは、`gate` と `guard` が両方とも成功し、merge する人が `T3pp31` 以外なら `T3pp31` の approving review がある pull request です。`guard` が失敗した pull request だけ、示された項目を読みます。`T3pp31` が author の pull request は、GitHub で自分の pull request を approve できないため `T3pp31` 自身が merge します。
 

@@ -93,33 +93,32 @@ jobs:
             fi
           fi
           if [ "$approved" != "true" ]; then
-            # Positive approval must target this head commit. A changes-requested review counts
-            # regardless of its commit because it is an explicit negative decision by the owner;
-            # dismissed reviews no longer have their original state in this API response.
+            # The owner's latest opinionated review decides. Comment-only reviews do not change it;
+            # a dismissal clears it so an older approval cannot resurface. Positive approval must
+            # target this head commit, while a changes-requested review blocks regardless of its commit.
             reviews="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/reviews" \
               --jq '.[] | select(.user.login == "'"$OWNER"'") | [.state,.submitted_at,.commit_id] | @tsv')"
-            approval_time=""
-            changes_time=""
+            review_state=""
+            review_commit=""
+            review_time=""
             while IFS=$'\t' read -r state submitted commit; do
               [ -n "$state" ] || continue
               case "$state" in
-                APPROVED)
-                  if [ "$commit" = "$HEAD_SHA" ] && { [ -z "$approval_time" ] || [[ "$submitted" > "$approval_time" ]]; }; then
-                    approval_time="$submitted"
-                  fi
+                APPROVED|CHANGES_REQUESTED)
+                  review_state="$state"
+                  review_commit="$commit"
+                  review_time="$submitted"
                   ;;
-                CHANGES_REQUESTED)
-                  if [ -z "$changes_time" ] || [[ "$submitted" > "$changes_time" ]]; then
-                    changes_time="$submitted"
-                  fi
+                DISMISSED)
+                  review_state=""
+                  review_commit=""
+                  review_time=""
                   ;;
               esac
             done <<< "$reviews"
-            echo "owner approval: ${approval_time:-none}; owner changes requested: ${changes_time:-none}"
-            if [ -n "$approval_time" ] && [ -n "$arrived" ] && [[ "$approval_time" > "$arrived" ]]; then
-              if [ -z "$changes_time" ] || [[ "$approval_time" > "$changes_time" ]]; then
-                approved=true
-              fi
+            echo "owner review: ${review_state:-none} on ${review_commit:-none} at ${review_time:-unknown}"
+            if [ "$review_state" = "APPROVED" ] && [ "$review_commit" = "$HEAD_SHA" ] && [ -n "$arrived" ] && [[ "$review_time" > "$arrived" ]]; then
+              approved=true
             fi
           fi
           echo "approved=$approved" >>"$GITHUB_OUTPUT"
