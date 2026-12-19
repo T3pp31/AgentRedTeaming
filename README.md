@@ -171,7 +171,7 @@ go run ./cmd/agentredteam ui
 - URL が scope 内かどうかの判定（通信は行いません）
 - LLM の接続確認（接続先に届くか、決められた形式で応答できるか）
 - scan の開始、一時停止、再開、終了（操作の前に確認画面を表示します）
-- scan の進捗、endpoint map、coverage、調査できなかった範囲の表示、レポートのダウンロード
+- scan の進捗、endpoint map（table / filter / ER図風graph）、coverage、調査できなかった範囲の表示、レポートのダウンロード
 - 監査ログの閲覧
 
 画面は既定で `127.0.0.1:8765` だけで待ち受けます。ログイン用の token は起動のたびに変わります。
@@ -209,7 +209,7 @@ docker compose logs control
 2. 「manifest を作成」で、`enumeration_only` を許可する manifest を作る
 3. 「scan を開始」を押す
 
-完了すると endpoint map と coverage が表示され、レポートをダウンロードできます。終了するときは `docker compose --profile lab down` を実行します（`-v` を付けると結果も削除します）。
+完了すると endpoint map（table / filter）と、host / service / endpoint の関係を示す ER図風 attack surface map、coverage が表示され、レポートをダウンロードできます。終了するときは `docker compose --profile lab down` を実行します（`-v` を付けると結果も削除します）。
 
 ### 公開対象・staging を対象にする
 

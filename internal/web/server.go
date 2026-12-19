@@ -57,7 +57,7 @@ const (
 
 // pages lists the page templates; each is parsed together with the shared layout.
 var pages = []string{"login.html", "dashboard.html", "target_form.html", "target.html", "manifest_form.html", "audit.html",
-	"llm.html", "scans.html", "scan.html", "scan_confirm.html", "error.html"}
+	"llm.html", "scans.html", "scan.html", "attack_map.html", "scan_confirm.html", "error.html"}
 
 type session struct {
 	csrf    string
@@ -251,6 +251,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /scans", s.handleScans)
 	mux.HandleFunc("POST /targets/{name}/scans", s.handleScanStart)
 	mux.HandleFunc("GET /scans/{id}", s.handleScan)
+	mux.HandleFunc("GET /scans/{id}/map", s.handleScanMap)
 	mux.HandleFunc("GET /scans/{id}/confirm/{action}", s.handleScanConfirm)
 	mux.HandleFunc("GET /scans/{id}/files/{file}", s.handleScanDownload)
 	mux.HandleFunc("POST /scans/{id}/{action}", s.handleScanAction)

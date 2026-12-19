@@ -58,3 +58,20 @@ ul.plain { margin: 6px 0; padding-left: 20px; }
 .status.cov-finding, .status.cov-blocked { background: #fee2e2; color: var(--ng); }
 .status.queued, .status.authorizing, .status.mapping_attack_surface, .status.verifying_accounts, .status.testing_endpoints,
 .status.sweeping_gaps, .status.verifying_findings, .status.writing_report, .status.resuming { background: #dbeafe; color: #1d4ed8; }
+
+.map-legend { display: flex; gap: 18px; align-items: center; margin: 12px 0 8px; color: var(--muted); font-size: .86rem; }
+.map-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend-swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #94a3b8; display: inline-block; }
+.legend-swatch.host { background: #eff6ff; border-color: #3b82f6; }
+.legend-swatch.service { background: #f0fdf4; border-color: #16a34a; }
+.legend-swatch.endpoint { background: #fff7ed; border-color: #f97316; }
+.attack-map-scroll { max-width: 100%; max-height: 74vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.attack-map { display: block; background: #f8fafc; }
+.attack-map-edge { fill: none; stroke: #94a3b8; stroke-width: 1.6; }
+.attack-map-node rect { fill: #fff; stroke: #94a3b8; stroke-width: 1.2; }
+.attack-map-node.host rect { fill: #eff6ff; stroke: #3b82f6; }
+.attack-map-node.service rect { fill: #f0fdf4; stroke: #16a34a; }
+.attack-map-node.endpoint rect { fill: #fff7ed; stroke: #f97316; }
+.attack-map-node-title { font-family: -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif; font-size: 13px; font-weight: 700; fill: var(--fg); }
+.attack-map-node-row { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; fill: var(--muted); }
+.attack-map-node-divider { stroke: rgba(100, 116, 139, .35); stroke-width: 1; }
