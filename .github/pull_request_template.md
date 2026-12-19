@@ -9,5 +9,6 @@
 ## Guard
 
 <!-- Leave empty unless the "guard" check failed. If it did: list each item it reported and say
-     why the change is needed. A human reads this and sets the label "guardrail-reviewed".
-     Agents never set that label. -->
+     why the change is needed. A human reads this and approves the pull request as the repository
+     owner. If the owner authored the pull request and cannot self-approve, they may set the label
+     "guardrail-reviewed" instead. Agents never use either approval mechanism. -->
