@@ -13,12 +13,14 @@
 #   3. a line added to a test file that can switch a test off: t.Skip, testing.Short, a build
 #      constraint.
 #
-# With such a change the script fails, unless a human has approved this exact commit by setting
-# the label named below. It only reads the diff; it never builds or runs the code under review,
-# so it is safe to run with a privileged token (.github/workflows/guard.yml).
+# With such a change the script fails, unless a human has approved this exact commit. The
+# workflow accepts an approving review of the head commit by the repository owner or, only for
+# owner-authored pull requests, the label named below. This script only reads the diff; it never
+# builds or runs the code under review, so it is safe to run with a privileged token
+# (.github/workflows/guard.yml).
 #
 # Usage: guard.sh BASE_COMMIT HEAD_COMMIT
-# Environment: GUARD_APPROVED=true when the approval label is set on the pull request.
+# Environment: GUARD_APPROVED=true when the workflow has found valid human approval.
 set -euo pipefail
 
 LABEL="guardrail-reviewed"
@@ -82,9 +84,9 @@ fi
 } | tee -a "$summary"
 
 if [ "${GUARD_APPROVED:-false}" = "true" ]; then
-  echo "guard: ok. A human approved this commit with the label \"$LABEL\"." | tee -a "$summary"
+  echo "guard: ok. A human approved this commit." | tee -a "$summary"
   exit 0
 fi
-echo "guard: FAILED. A human has to read the items above and then set the label \"$LABEL\"." | tee -a "$summary"
-echo "The label is removed again when new commits are pushed." | tee -a "$summary"
+echo "guard: FAILED. A human has to read the items above and approve the pull request as the repository owner, or set the label \"$LABEL\"." | tee -a "$summary"
+echo "Approval counts only after the head commit arrives. The label is removed again when new commits are pushed." | tee -a "$summary"
 exit 1

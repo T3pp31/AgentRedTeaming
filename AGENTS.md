@@ -112,7 +112,7 @@ docs/                  設計書
 
 `main` への変更は pull request を通します。merge の条件は、`T3pp31` 以外が merge する場合は `T3pp31`（code owner）の approving review があること、および GitHub Actions の `gate`（`.github/workflows/ci.yml`）と `guard`（`.github/workflows/guard.yml`）が両方とも成功することです。`T3pp31` が author の pull request は、GitHub で自分の pull request を approve できないため `T3pp31` 自身が merge します。人はコードを読まずに merge することがあるため、次の規則を必ず守ってください。
 
-- **label `guardrail-reviewed` を付けてはいけません。** この label は、`guard` が示した項目を人が確認した印です。`gh pr edit --add-label`、`gh pr create --label`、API のいずれでも付けません。
+- **guard の承認をしてはいけません。** `guard` が示した項目を人が確認した印には、`T3pp31` の approving review を使います。`T3pp31` が author で self-approve できない pull request だけ、fallback として label `guardrail-reviewed` を使います。エージェントは approving review、label 付与のいずれも行いません。
 - **リポジトリの設定を変更してはいけません。** ruleset、branch protection、Actions の設定、secret は人が管理します。
 - CI を通すために門番を弱めてはいけません。テストの削除・無効化・assertion の緩和、coverage の下限の引き下げ、workflow の job や step の削除、`internal/invariants` の許可リストの拡大が該当します。必要な場合は、理由を pull request の「Guard」欄に書いて人の判断を待ちます。
 - `guard` が失敗した場合は、示された項目ごとに「なぜその変更が必要か」を pull request の「Guard」欄に書きます。回避のために変更を別の形に言い換えること（テストを消す代わりに常に成功する形に書き換える、など）はしません。
